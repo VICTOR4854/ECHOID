@@ -73,14 +73,17 @@ def chat(c: Chat):
                 detail="AI usage limit reached."
             )
 
+        print("Groq API status:", r.status_code, flush=True)
         r.raise_for_status()
 
         return {
             'reply': r.json()['choices'][0]['message']['content']
         }
 
-    except requests.RequestException:
-        raise HTTPException(
-            status_code=502,
-            detail="AI service temporarily unavailable."
-        )
+    except requests.RequestException as e:
+    print("Groq request failed:", type(e).__name__, flush=True)
+
+    raise HTTPException(
+        status_code=502,
+        detail="AI service temporarily unavailable."
+    )
