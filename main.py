@@ -80,8 +80,8 @@ def chat(c: Chat):
             'reply': r.json()['choices'][0]['message']['content']
         }
 
-    except requests.RequestException as e:
-        print("Groq request failed:", type(e).__name__, flush=True)
+except requests.RequestException as e:
+    print("Groq request failed:", type(e).__name__, flush=True)
 
     raise HTTPException(
         status_code=502,
