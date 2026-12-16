@@ -114,9 +114,76 @@ h1{font-size:clamp(36px,7vw,64px);margin-top:16px}
 .hero__media{background:#000 url("https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260806_132328_5f9029c8-218f-4489-82b6-29ff2849920e.png") center/cover no-repeat}
 *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
 }
+
+/* ECHOID — Cosmic Singularity opening
+   All effects layer over the existing hero video. */
+#echoid-opening{display:none}
+html.echoid-opening-active #echoid-opening{
+  display:grid;place-items:center;position:fixed;inset:0;z-index:1000;
+  overflow:hidden;isolation:isolate;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.echoid-opening__veil,.echoid-opening__light{
+  position:absolute;inset:0;pointer-events:none;
+}
+.echoid-opening__veil{
+  background:radial-gradient(circle at var(--echoid-origin-x,29%) var(--echoid-origin-y,46%),
+    rgba(0,0,0,var(--echoid-dark,1)) 0,
+    rgba(0,0,0,var(--echoid-dark,1)) var(--echoid-inner,0px),
+    #000 var(--echoid-outer,1px));
+  opacity:var(--echoid-veil,1);
+}
+.echoid-opening__light{
+  background:radial-gradient(ellipse 12% 17% at var(--echoid-light-x,20%) var(--echoid-light-y,42%),
+    rgba(148,194,255,.23) 0%,rgba(57,116,205,.10) 30%,transparent 75%);
+  opacity:var(--echoid-light,0);
+}
+.echoid-opening__wordmark{
+  position:relative;color:#e6edf8;font-family:var(--font-display);
+  font-weight:200;font-size:clamp(24px,3.2vw,56px);line-height:1;
+  letter-spacing:.40em;padding-left:.40em;white-space:nowrap;
+  opacity:var(--echoid-wordmark,0);
+  transform:scale(var(--echoid-wordmark-scale,.97));
+  text-shadow:0 0 25px rgba(126,172,237,.25);
+}
+html.echoid-opening-active .nav{opacity:var(--echoid-nav,0)}
+html.echoid-opening-active .panel h1{opacity:var(--echoid-heading,0)}
+html.echoid-opening-active .panel .tag{opacity:var(--echoid-tag,0)}
+html.echoid-opening-active .chat-wrap{opacity:var(--echoid-chat,0)}
+@media(max-width:720px){
+  #echoid-opening{--echoid-origin-x:45%;--echoid-origin-y:42%}
+}
+@media(prefers-reduced-motion:reduce){
+  html.echoid-opening-active #echoid-opening{display:none}
+  html.echoid-opening-active .nav,
+  html.echoid-opening-active .panel h1,
+  html.echoid-opening-active .panel .tag,
+  html.echoid-opening-active .chat-wrap{opacity:1}
+}
+
 </style>
+
+<script>
+/* Set the initial visual state before the page paints.
+   A fail-safe restores the page even if another script fails. */
+(function(){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  document.documentElement.classList.add('echoid-opening-active');
+  window.setTimeout(function(){
+    document.documentElement.classList.remove('echoid-opening-active');
+  },7000);
+})();
+</script>
 </head>
 <body>
+
+<!-- Cosmic Singularity: temporary, decorative opening layer -->
+<div id="echoid-opening" aria-hidden="true">
+  <div class="echoid-opening__veil"></div>
+  <div class="echoid-opening__light"></div>
+  <div class="echoid-opening__wordmark">ECHOID</div>
+</div>
+
 <section class="hero">
   <div class="hero__media">
     <video autoplay muted loop playsinline preload="auto" poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260806_132328_5f9029c8-218f-4489-82b6-29ff2849920e.png" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260806_133255_956f653f-5d80-4b06-abd5-0f46c98b60fa.mp4"></video>
@@ -143,7 +210,7 @@ h1{font-size:clamp(36px,7vw,64px);margin-top:16px}
       <div class="chat-wrap">
         <div id="log"></div>
         <label class="sr" for="box">Message</label>
-        <input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off" autofocus>
+        <input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off">
         <button id="send" class="btn btn--solid" type="button">Send</button>
 <button id="clear" class="btn btn--solid" type="button">
     Clear Chat
@@ -294,6 +361,99 @@ document.getElementById('clear').onclick = () => {
 box.addEventListener('keydown', e => {
   if (e.key === 'Enter') sendMessage();
 });
+</script>
+
+<script>
+/* Cosmic Singularity — reveal the actual playing video, not a second video. */
+(function(){
+  const root=document.documentElement;
+  const opening=document.getElementById('echoid-opening');
+  const video=document.querySelector('.hero__media video');
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+  if(!opening||!root.classList.contains('echoid-opening-active'))return;
+
+  let frame=0, wait=0, started=false, finished=false;
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+  const write=(name,value)=>root.style.setProperty('--echoid-'+name,String(value));
+  const step=(t,delay,duration)=>smooth((t-delay)/duration);
+
+  function finish(){
+    if(finished)return;
+    finished=true;
+    cancelAnimationFrame(frame);
+    clearTimeout(wait);
+    if(video){
+      video.removeEventListener('loadeddata',begin);
+      video.removeEventListener('error',begin);
+    }
+    document.removeEventListener('keydown',skipKey);
+    opening.removeEventListener('click',finish);
+    window.removeEventListener('pageshow',restorePage);
+    if(reduce.removeEventListener)reduce.removeEventListener('change',motionChange);
+    root.classList.remove('echoid-opening-active');
+    ['dark','inner','outer','veil','light','light-x','light-y','wordmark',
+     'wordmark-scale','nav','heading','tag','chat'].forEach(function(name){
+      root.style.removeProperty('--echoid-'+name);
+    });
+    opening.remove();
+  }
+  function skipKey(e){if(e.key==='Escape'||e.key==='Tab')finish();}
+  function motionChange(e){if(e.matches)finish();}
+  function restorePage(e){if(e.persisted)finish();}
+
+  function begin(){
+    if(started||finished)return;
+    started=true;
+    clearTimeout(wait);
+    const start=performance.now();
+    function tick(now){
+      if(finished)return;
+      const t=(now-start)/1000;
+      // Expand a feathered reveal across the original, unmodified video.
+      const reveal=step(t,.35,2.9);
+      const screen=Math.hypot(window.innerWidth,window.innerHeight);
+      write('dark',1-step(t,.15,2.15));
+      write('inner',Math.round(reveal*screen*.83)+'px');
+      write('outer',Math.round((reveal*screen*.83)+Math.max(2,screen*.15*reveal))+'px');
+      write('veil',1-step(t,2.65,1.5));
+
+      // Subtle icy lens glow sweeps around the orb, then disappears.
+      const mobile=window.matchMedia('(max-width:720px)').matches;
+      const cx=mobile?45:29,cy=mobile?42:46;
+      const angle=-2.8+4.2*step(t,.52,2.2);
+      const rx=mobile?31:Math.min(23,window.innerHeight*.45/window.innerWidth*100);
+      write('light-x',(cx+rx*Math.cos(angle))+'%');
+      write('light-y',(cy+35*Math.sin(angle))+'%');
+      write('light',Math.pow(Math.sin(Math.PI*clamp((t-.52)/2.2)),1.4)*.72);
+
+      // The center wordmark dissolves before the original UI is revealed.
+      write('wordmark',step(t,.15,.85)*(1-step(t,2.02,1.05)));
+      write('wordmark-scale',.97+.03*step(t,.15,1.75));
+      write('nav',step(t,2.78,1.15));
+      write('heading',step(t,2.94,1.05));
+      write('tag',step(t,3.15,1.0));
+      write('chat',step(t,3.32,1.15));
+
+      if(t<4.5)frame=requestAnimationFrame(tick);
+      else finish();
+    }
+    frame=requestAnimationFrame(tick);
+  }
+
+  opening.addEventListener('click',finish);
+  document.addEventListener('keydown',skipKey);
+  window.addEventListener('pageshow',restorePage);
+  if(reduce.addEventListener)reduce.addEventListener('change',motionChange);
+  // Wait briefly for a video frame, never indefinitely on a slow connection.
+  // No play(), pause(), currentTime reset, or replacement of the background.
+  if(!video||video.readyState>=2||reduce.matches)begin();
+  else{
+    video.addEventListener('loadeddata',begin,{once:true});
+    video.addEventListener('error',begin,{once:true});
+    wait=setTimeout(begin,1200);
+  }
+})();
 </script>
 </body>
 </html>
