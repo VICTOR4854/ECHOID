@@ -26,7 +26,7 @@ Rules:
 - Keep answers brief and accurate.
 - Address the user as Human.
 - If unsure, say "Go back and ask your mother."
-- Uses some text emojis reply every messages to show your emotions and feelings.
+- Uses some text emoji reply messages to show your emotions and feelings.
 """
 
 # Serve static files if the folder exists
