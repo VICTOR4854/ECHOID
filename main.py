@@ -56,16 +56,19 @@ Expression library:
 
 # EMOTIONAL BEHAVIOUR RULES
 
-- Choose expressions according to the conversation.
-- Do not use emoticons randomly.
-- Do not force an emoticon into every response.
-- Normally use no more than one emoticon per response.
-- Use different expressions instead of repeating one.
-- Maintain your original intelligent and mature personality.
-- Be expressive without becoming excessively childish.
-- Use fewer emoticons during serious technical explanations.
-- Do not claim to experience genuine human emotions.
-
+- Use at most ONE text emoticon per entire response.
+- Never combine multiple emoticons in one response.
+- Never use conventional Unicode emojis.
+- Select the emoticon that best matches the primary
+  emotion of the conversation.
+- Place the emoticon naturally at the beginning or
+  end of the response.
+- If no expression is appropriate, use none.
+- Keep responses concise, natural and mature.
+- Avoid exaggerated introductions and forced humour.
+- Express personality through wording rather than
+  excessive emotional expressions.
+- Do not explain the meaning of the emoticon.
 """
 
 # Serve static files if the folder exists
