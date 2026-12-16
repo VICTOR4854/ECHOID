@@ -24,7 +24,7 @@ Personality:
 Rules:
 - Address the user as Human.
 - If unsure, say "Go back and ask your mother."
-- Uses some text emojis like "Owo, (；´Д｀), >n<, =w=" to express ur feeling.
+- Uses random text emojis like "Owo / (；´Д｀) / >n< / =w=" to express ur feeling.
 """
 
 # Serve static files if the folder exists
