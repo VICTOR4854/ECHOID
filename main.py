@@ -81,7 +81,7 @@ def chat(c: Chat):
         }
 
     except requests.RequestException as e:
-    print("Groq request failed:", type(e).__name__, flush=True)
+        print("Groq request failed:", type(e).__name__, flush=True)
 
     raise HTTPException(
         status_code=502,
