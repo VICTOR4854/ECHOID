@@ -632,34 +632,7 @@ function expression(day,h){
 }
 let baseline='-w-', night=false, busy=false, idle=false, reaction='';
 let restTimer,reactionTimer,replyFace='';
-let restUntil = 0, restTick;
-
-function startRest(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return;
-
-  restUntil = Date.now() + seconds * 1000;
-  clearInterval(restTick);
-
-  function tick() {
-    const n = Math.max(
-      0,
-      Math.ceil((restUntil - Date.now()) / 1000)
-    );
-
-    send.textContent = n
-      ? 'Send · AI rest ' + Math.floor(n / 60)
-        + ':' + String(n % 60).padStart(2, '0')
-      : 'Send';
-
-    if (!n) clearInterval(restTick);
-
-    drawFace();
-  }
-
-  restTick = setInterval(tick, 1000);
-  tick();
-}
-
+let restUntil = 0;
 function drawFace(){
   const state = restUntil > Date.now() ? 'sleep' :
     busy ? 'thinking' : reaction || ((idle || night) ? 'sleep' : 'awake');
@@ -952,48 +925,236 @@ function memoryFor(text) {
 
 const battery = document.getElementById('social');
 
-let expiry;
+
+// ECHOID 4.2.1 — Intelligent Social Battery
+
+const meter = battery.querySelector('strong');
+const detail = battery.querySelector('small');
+
+const restKey = 'echoid_retry_until';
+
+let sample = null;
+let tickId;
+
+
+// Restore cooldown after page refresh
+
+try {
+  const saved = Number(
+    sessionStorage.getItem(restKey)
+  );
+
+  if (Number.isFinite(saved) && saved > Date.now()) {
+    restUntil = saved;
+  }
+} catch {}
+
+
+meter.setAttribute('aria-live','off');
+
+
+// Unified battery and cooldown controller
+
+function renderQuota() {
+
+  clearTimeout(tickId);
+
+  const now = Date.now();
+
+  const n = Math.ceil(
+    (restUntil - now) / 1000
+  );
+
+  let color = '#adb6c6';
+  let level = 0;
+
+
+  // STATE 1: Rate limited
+
+  if (n > 0) {
+
+    const clock =
+      Math.floor(n / 60) +
+      ':' +
+      String(n % 60).padStart(2,'0');
+
+    color = '#ff899c';
+
+    meter.textContent = clock;
+
+    send.textContent =
+      'Send · AI rest ' + clock;
+
+    detail.textContent =
+      'Rate limited. Countdown shows when to retry, not tokens.';
+
+    tickId = setTimeout(
+      renderQuota,
+      (restUntil-now-1)%1000 + 1
+    );
+
+  } else {
+
+
+    // STATE 2: Cooldown finished
+
+    if (restUntil) {
+
+      restUntil = 0;
+
+      try {
+        sessionStorage.removeItem(restKey);
+      } catch {}
+
+    }
+
+    send.textContent = 'Send';
+
+
+    // STATE 3: Recent quota information available
+
+    if (sample && sample.at + 60000 > now) {
+
+      const {left,cap,at} = sample;
+
+      level = 100 * left / cap;
+
+      color =
+        level <= 15 ? '#ff899c' :
+        level <= 35 ? '#ffcd88' :
+        '#84edd5';
+
+      meter.textContent =
+        left.toLocaleString() + ' TPM';
+
+      detail.textContent =
+        'Last reading: ' +
+        left + ' / ' + cap +
+        ' shared tokens per minute at ' +
+        new Date(at).toLocaleTimeString() +
+        '. Other limits can still apply.';
+
+      tickId = setTimeout(
+        renderQuota,
+        at + 60000 - now
+      );
+
+    } else {
+
+
+      // STATE 4: Waiting for fresh information
+
+      meter.textContent = '—';
+
+      detail.textContent =
+        'Waiting for a fresh quota reading from Groq.';
+
+    }
+
+  }
+
+
+  // Update battery appearance
+
+  battery.style.setProperty(
+    '--ink',
+    color
+  );
+
+  battery.style.setProperty(
+    '--level',
+    level + '%'
+  );
+
+
+  // Synchronize Living Emoticon
+
+  drawFace();
+
+}
+
+
+// Process API response
 
 function updateTokens(r) {
-  const raw = r.headers.get('X-Social-Tokens');
 
-  if (!raw) return;
 
-  const [left,cap] = raw.split('/').map(Number);
+  // Rate limit takes priority over token readings
 
-  if (!(cap > 0 && left >= 0 && left <= cap)) return;
+  if (r.status === 429) {
 
-  const pct = 100 * left / cap;
+    const seconds = Number(
+      r.headers.get('Retry-After')
+    );
 
-  const color =
-    pct <= 15 ? '#ff899c' :
-    pct <= 35 ? '#ffcd88' :
-    '#84edd5';
+    const wait =
+      seconds > 0 && seconds <= 999999
+      ? seconds
+      : 30;
 
-  battery.style.setProperty('--level',pct+'%');
-  battery.style.setProperty('--ink',color);
+    restUntil = Math.max(
+      restUntil,
+      Date.now() + wait * 1000
+    );
 
-  const count = battery.querySelector('strong');
-  const info = battery.querySelector('small');
+    sample = null;
 
-  count.textContent = left.toLocaleString();
+    try {
 
-  info.textContent =
-    left.toLocaleString()+' / '+cap.toLocaleString()
-    +' shared tokens per minute · '
-    +new Date().toLocaleTimeString();
+      sessionStorage.setItem(
+        restKey,
+        String(restUntil)
+      );
 
-  clearTimeout(expiry);
+    } catch {}
 
-  expiry = setTimeout(()=>{
-    count.textContent='—';
+  }
 
-    battery.style.removeProperty('--level');
-    battery.style.removeProperty('--ink');
 
-    info.textContent='Last reading: '+info.textContent;
-  },60000);
+  // Only accept successful quota readings
+
+  else if (r.ok && Date.now() >= restUntil) {
+
+    const raw =
+      r.headers.get('X-Social-Tokens') || '';
+
+    const [left,cap] =
+      raw.split('/').map(Number);
+
+    sample =
+      /^\d{1,12}\/\d{1,12}$/.test(raw) &&
+      cap > 0 &&
+      left <= cap
+
+      ? {
+          left,
+          cap,
+          at: Date.now()
+        }
+
+      : null;
+
+  }
+
+  renderQuota();
+
 }
+
+
+// Correct countdown when returning to the page
+
+document.addEventListener(
+  'visibilitychange',
+  renderQuota
+);
+
+window.addEventListener(
+  'pageshow',
+  renderQuota
+);
+
+renderQuota();
+
 
 battery.addEventListener('toggle',()=>{
   if(battery.open) react('curious',1000);
@@ -1061,12 +1222,12 @@ async function sendMessage() {
     updateTokens(r);
     if (!r.ok) {
       const info=await r.json().catch(()=>null);
-      const retry=Number(r.headers.get('Retry-After'));
-      problem=typeof info?.detail==='string'?info.detail:'ECHOID is unavailable ('+r.status+').';
-      if (r.status === 429) startRest(retry || 30);
-      if(retry>0 && Number.isFinite(retry)){
-        problem+=' Retry in about '+(retry<60?Math.ceil(retry)+'s':Math.ceil(retry/60)+' min')+'.';
-      }
+      problem = r.status === 429
+        ? 'Message not sent. Check Social Tokens for the retry timer.'
+        : typeof info?.detail === 'string'
+        ? info.detail
+        : 'Server error '+r.status;
+
       throw new Error('chat');
 
     }
