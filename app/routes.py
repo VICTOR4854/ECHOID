@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .config import BASE
 from .limits import Window
-from .groq_client import complete
+from .groq_client import think, direct_math
 from .mood import context, clock_answer, daily_system_prompt, with_mood
 
 import json, math, os, time
@@ -111,6 +111,12 @@ def routes(cfg, transport):
         if c.messages[-1].role != "user":
             raise HTTPException(422,"End the conversation with a user message.")
         ctx = context(c.tz, c.gap_minutes)
+        answer = direct_math(c.messages[-1].content)
+
+        if answer is not None:
+            metrics["route"] = "calculator"
+            return with_mood({"reply":answer},ctx)
+
         direct = clock_answer(c.messages[-1].content,ctx)
         if direct:
             metrics["route"]="clock"
@@ -183,9 +189,9 @@ def routes(cfg, transport):
                     + messages[-1]["content"]
                 )
             try:
-                reply = await complete(
+                reply = await think(
                     cfg, messages, metrics, transport,
-                    model=model, casual=casual
+                    model=model, casual=casual, daily=daily, ctx=ctx, question=c.messages[-1].content
                 )
 
             except HTTPException as exc:
