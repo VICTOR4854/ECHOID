@@ -477,6 +477,28 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
   }
 }
 
+
+
+/* ECHOID 4.5 — Reasoning Indicator */
+
+#log p[data-effort]::before {
+
+  content:attr(data-effort);
+
+  display:block;
+
+  margin-bottom:6px;
+
+  color:var(--mood-color);
+
+  font:11px/1.5 var(--font-mono);
+
+  letter-spacing:.08em;
+
+  text-transform:uppercase;
+
+}
+
 </style>
 
 <script>
@@ -1353,6 +1375,64 @@ async function sendMessage() {
     replyFace=paintReply(wait,data.reply,mood);
     busy=false;
     react('reply',3200);
+    if(data.effort){
+
+      const extra = {
+
+        kept:'reviewed',
+
+        revised:'revised',
+
+        skipped:'review skipped',
+
+        budget:'review skipped'
+
+      };
+
+
+      wait.dataset.effort = [
+
+        data.effort,
+
+        data.calls + (
+          data.calls===1
+          ? ' call'
+          : ' calls'
+        ),
+
+        extra[data.review]
+
+      ].filter(Boolean).join(' · ');
+
+    }
+
+
+    // Synchronize review cooldown
+    // with Social Tokens battery
+
+    if(data.retry_after>0){
+
+      restUntil=Math.max(
+        restUntil,
+        Date.now()+1000*data.retry_after
+      );
+
+      sample=null;
+
+      try{
+
+        sessionStorage.setItem(
+          restKey,
+          String(restUntil)
+        );
+
+      }catch{}
+
+      renderQuota();
+
+    }
+
+
     wait.classList.add('fresh');
     log.scrollTop=log.scrollHeight;
 

@@ -15,11 +15,27 @@ async def complete(cfg, messages, metrics, transport=None, *, model, casual, too
         "stream": False
     }
 
-    if casual and model in {
+    level = metrics["level"]
+
+    if model in {
         "openai/gpt-oss-20b",
         "openai/gpt-oss-120b"
     }:
-        payload["reasoning_effort"] = "low"
+
+        payload["reasoning_effort"] = level
+
+        payload["max_completion_tokens"] = {
+
+            "low":512,
+            "medium":1024,
+            "high":2048
+
+        }[level]
+
+    metrics["effort"] = payload.get(
+        "reasoning_effort",
+        "default"
+    )
 
     metrics["mode"] = "casual" if casual else "standard"
     if tools:
@@ -82,6 +98,11 @@ async def complete(cfg, messages, metrics, transport=None, *, model, casual, too
         for k in ("prompt_tokens","completion_tokens"):
             if type(usage.get(k)) is int:
                 metrics[k] = metrics.get(k,0) + usage[k]
+    metrics["incomplete"] = (
+        bool(msg.get("tool_calls"))
+        or data["choices"][0].get("finish_reason") == "length"
+    )
+
     return msg
 
 
