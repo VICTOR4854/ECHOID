@@ -85,8 +85,182 @@ class Chat(BaseModel):
         Fact
     ] = Field(default_factory=dict)
 
+
+
+import os, re, math
+
+from decimal import Decimal
+from time import monotonic
+
+
+HELP = (
+    "Local tools: calc: 15*6 | "
+    "budget: 3500 - 650 - 150 - 800 | "
+    "time now"
+)
+
+AMT = r"(?:[0-9]{1,9}|[0-9]{1,3}(?:,[0-9]{3}){1,2})(?:\.[0-9]{1,2})?"
+
+
+def local_budget(text):
+
+    q = " ".join(
+        text.lower().split()
+    ).rstrip("?!")
+
+
+    # Local help command
+
+    if q == "local help":
+        return HELP
+
+
+    # Direct budget command
+
+    if q.startswith("budget:"):
+
+        parts = re.split(
+            r"\s*-\s*",
+            q[7:].strip()
+        )
+
+        parts = [
+            x.removeprefix("rm").strip()
+            for x in parts
+        ]
+
+        if (
+            not 2 <= len(parts) <= 21
+            or not all(
+                re.fullmatch(AMT,x)
+                for x in parts
+            )
+        ):
+
+            return HELP
+
+
+    else:
+
+
+        # Natural language salary recognition
+
+        m = re.fullmatch(
+
+            rf"(?:i earn|my monthly salary is) rm\s*({AMT})(?: monthly| per month| a month)?[.,] (.+?)[.?] "
+
+            r"(?:calculate |tell me )?how much (?:i have|do i have|is) left"
+
+            r"(?: and what percentage of my salary (?:it represents|is that))?[.]?",
+
+            q
+        )
+
+
+        if not m:
+            return None
+
+
+        parts = [m[1]]
+
+
+        # Extract recognized expenses
+
+        for item in re.split(
+            r", (?:and )?| and ",
+            m[2]
+        ):
+
+            expense = re.fullmatch(
+
+                rf"(?:my )?(?:rent|transportation|transport|food|food expenses|bills|utilities|groceries|insurance|expenses) (?:is |are |costs? )?rm\s*({AMT})",
+
+                item
+            )
+
+            if not expense:
+                return None
+
+            parts.append(expense[1])
+
+
+    # Calculate using Decimal
+
+    income,*costs = [
+
+        Decimal(x.replace(",",""))
+
+        for x in parts
+
+    ]
+
+
+    if income <= 0:
+        return HELP
+
+
+    total = sum(costs)
+
+    left = income - total
+
+    label = "left" if left >= 0 else "short"
+
+
+    return (
+
+        f"Expenses: RM{total:,.2f}. "
+
+        f"RM{abs(left):,.2f} {label} "
+
+        f"({abs(left)*100/income:.2f}% of your income)."
+
+    )
+
+
+# ==========================================
+# 3. MODEL HEALTH CONTROLLER
+# ==========================================
+
 def routes(cfg, transport):
-    pauses = {}
+
+    backup = os.getenv(
+        "ECHOID_FALLBACK_MODEL",
+        ""
+    ).strip()
+
+
+    holds = {}
+
+
+    def delay(key):
+
+        return max(
+            0,
+            math.ceil(
+                holds.get(key,0) - monotonic()
+            )
+        )
+
+
+    def choices(primary):
+
+        names = dict.fromkeys([
+            primary,
+            backup
+        ])
+
+        return [
+
+            n for n in names
+
+            if n
+            and cfg.key
+            and not delay(n)
+            and not delay("*")
+
+        ]
+
+
     api = APIRouter()
     daily = Window(cfg.daily_calls,86400)
     slots = asyncio.Semaphore(cfg.max_inflight)
@@ -103,7 +277,24 @@ def routes(cfg, transport):
 
     @api.get("/health")
     async def health():
-        return {"status":"ok","version":"4.1.1"}
+
+        ready = choices(cfg.model)
+
+        mode = (
+            "local"
+            if not ready
+            else "primary"
+            if ready[0] == cfg.model
+            else "backup"
+        )
+
+        return {
+            "status":"ok",
+            "version":"4.3.1",
+            "mode":mode,
+            "cooldown_seconds":delay("*"),
+            "primary_hold_seconds":delay(cfg.model)
+        }
 
     @api.post("/chat")
     async def chat(c: Chat, request: Request):
@@ -111,7 +302,20 @@ def routes(cfg, transport):
         if c.messages[-1].role != "user":
             raise HTTPException(422,"End the conversation with a user message.")
         ctx = context(c.tz, c.gap_minutes)
-        answer = direct_math(c.messages[-1].content)
+        text = c.messages[-1].content
+
+        answer = local_budget(text)
+
+        if answer is not None:
+
+            metrics["route"] = "local_budget"
+
+            return with_mood(
+                {"reply":answer},
+                ctx
+            )
+
+        answer = direct_math(text)
 
         if answer is not None:
             metrics["route"] = "calculator"
@@ -149,17 +353,27 @@ def routes(cfg, transport):
         small = os.getenv("ECHOID_CHAT_MODEL", "").strip()
         model = (small or cfg.model) if casual else cfg.model
 
-        left = math.ceil(
-            pauses.get(model, 0) - time.monotonic()
-        )
+        models = choices(model)
 
-        if left > 0:
-            metrics["route"] = "cooldown"
+        if not models:
+
+            metrics["route"] = "local_only"
+
+            wait = delay("*")
+
+            if wait:
+
+                raise HTTPException(
+                    429,
+                    HELP,
+                    headers={
+                        "Retry-After":str(wait)
+                    }
+                )
 
             raise HTTPException(
-                429,
-                "AI is resting. Try again shortly.",
-                headers={"Retry-After": str(left)}
+                503,
+                "AI unavailable. " + HELP
             )
 
         metrics["route"] = "ai"
@@ -169,7 +383,13 @@ def routes(cfg, transport):
             raise HTTPException(503,"ECHOID is busy. Try again shortly.",headers={"Retry-After":"5"})
         async with slots:
             retry = daily.check("shared")
+
             if retry:
+
+                holds["*"] = max(
+                    holds.get("*",0),
+                    monotonic()+retry
+                )
                 raise HTTPException(429,"ECHOID's shared 24-hour AI budget is used up.",
                                     headers={"Retry-After":str(retry)})
             messages = [{"role":"system","content":daily_system_prompt(style,c.messages,ctx=ctx)}]
@@ -189,22 +409,134 @@ def routes(cfg, transport):
                     + messages[-1]["content"]
                 )
             try:
-                reply = await think(
-                    cfg, messages, metrics, transport,
-                    model=model, casual=casual, daily=daily, ctx=ctx, question=c.messages[-1].content
-                )
 
-            except HTTPException as exc:
-                if exc.status_code == 429:
-                    wait = int(
-                        (exc.headers or {}).get("Retry-After", "30")
-                    )
+                async with asyncio.timeout(70):
 
-                    pauses[model] = max(
-                        pauses.get(model, 0),
-                        time.monotonic() + wait
-                    )
+                    for i,name in enumerate(models):
 
-                raise
+
+                        # Additional model request
+                        # must respect daily limits
+
+                        if i:
+
+                            retry = (
+                                delay("*")
+                                or daily.check("shared")
+                            )
+
+                            if retry:
+
+                                holds["*"] = max(
+                                    holds.get("*",0),
+                                    monotonic()+retry
+                                )
+
+                                raise HTTPException(
+                                    429,
+                                    HELP,
+                                    headers={
+                                        "Retry-After":str(retry)
+                                    }
+                                )
+
+
+                        metrics["route"] = (
+                            "ai"
+                            if name == model
+                            else "backup"
+                        )
+
+
+                        try:
+
+                            reply = await think(
+
+                                cfg,
+                                messages,
+                                metrics,
+                                transport,
+
+                                model=name,
+                                casual=casual,
+                                daily=daily,
+                                ctx=ctx,
+                                question=text
+
+                            )
+
+                            break
+
+
+                        except HTTPException as exc:
+
+                            status = metrics.get(
+                                "provider_status"
+                            )
+
+
+                            # Respect provider quotas
+
+                            if exc.status_code == 429:
+
+                                wait = int(
+                                    (exc.headers or {}).get(
+                                        "Retry-After",
+                                        "30"
+                                    )
+                                )
+
+                                holds["*"] = max(
+                                    holds.get("*",0),
+                                    monotonic()+wait
+                                )
+
+                                raise
+
+
+                            # Only retry temporary
+                            # provider server failures
+
+                            if status not in (
+                                500,
+                                502,
+                                503,
+                                504
+                            ):
+
+                                raise
+
+
+                            # Pause unhealthy model
+                            # for 30 seconds
+
+                            holds[name] = monotonic()+30
+
+
+                            # Prevent repeated fallback
+                            # and tool execution replay
+
+                            if (
+                                i
+                                or len(models)==1
+                                or metrics["groq_calls"]!=1
+                            ):
+
+                                raise HTTPException(
+                                    502,
+                                    "AI unavailable. "+HELP
+                                )
+
+
+                            metrics["first_failure"] = status
+
+
+            except TimeoutError:
+
+                raise HTTPException(
+                    504,
+                    "AI timed out. "+HELP
+                ) from None
+
         return with_mood({"reply":reply},ctx)
     return api

@@ -26,6 +26,7 @@ async def complete(cfg, messages, metrics, transport=None, *, model, casual, too
         payload["tools"] = TOOLS
 
     metrics["groq_calls"] += 1
+    metrics.pop("provider_status",None)
     metrics.pop("social",None)
     try:
         async with asyncio.timeout(45):
@@ -408,7 +409,7 @@ async def think(
             # Maximum three tool executions
             # followed by one final AI response
 
-            for step in range(4):
+            for step in range(4 - metrics["groq_calls"]):
 
 
                 # Count additional AI requests
@@ -429,7 +430,7 @@ async def think(
                         )
 
 
-                enabled = bool(use and step<3)
+                enabled = bool(use and metrics["groq_calls"] < 3)
 
 
                 # Request AI reasoning
