@@ -161,6 +161,78 @@ html.echoid-opening-active .chat-wrap{opacity:var(--echoid-chat,0)}
   html.echoid-opening-active .chat-wrap{opacity:1}
 }
 
+
+/* ECHOID mood glow: restrained color accents, never replaces the video. */
+[data-mood="neutral"]{--mood-color:#abb9cc;--mood-rgb:171,185,204}
+[data-mood="annoyed"]{--mood-color:#a6a8f5;--mood-rgb:166,168,245}
+[data-mood="cozy"]{--mood-color:#85e3c8;--mood-rgb:133,227,200}
+[data-mood="surprised"]{--mood-color:#7acbff;--mood-rgb:122,203,255}
+[data-mood="panic"]{--mood-color:#ffc17e;--mood-rgb:255,193,126}
+[data-mood="shy"]{--mood-color:#f8aedc;--mood-rgb:248,174,220}
+[data-mood="happy"]{--mood-color:#f2dc88;--mood-rgb:242,220,136}
+[data-mood="sad"]{--mood-color:#9aafff;--mood-rgb:154,175,255}
+[data-mood="angry"]{--mood-color:#ff8090;--mood-rgb:255,128,144}
+[data-mood="playful"]{--mood-color:#c0a4ff;--mood-rgb:192,164,255}
+
+
+/* Fixed weekday atmosphere. Per-reply emoticon accents remain independent. */
+[data-mood="blues"]{--mood-color:#819ad2;--mood-rgb:129,154,210}
+[data-mood="settling"]{--mood-color:#9bb2bc;--mood-rgb:155,178,188}
+[data-mood="momentum"]{--mood-color:#75d0e8;--mood-rgb:117,208,232}
+[data-mood="drive"]{--mood-color:#b1a6ff;--mood-rgb:177,166,255}
+[data-mood="relief"]{--mood-color:#f2c87f;--mood-rgb:242,200,127}
+[data-mood="freedom"]{--mood-color:#83e0ba;--mood-rgb:131,224,186}
+[data-mood="reset"]{--mood-color:#d3d9eb;--mood-rgb:211,217,235}
+
+.mood-glow{
+  display:flex;align-items:center;gap:10px;
+  margin-top:13px;min-height:16px;
+  font-family:var(--font-mono);font-weight:400;font-size:10px;
+  letter-spacing:.16em;text-transform:uppercase;
+  color:var(--mood-color);transition:color .65s var(--ease-premium);
+}
+
+/* Waveform bars share a clock, but start at different phases. */
+.signature{display:inline-flex;height:20px;gap:3px;align-items:center;
+  vertical-align:middle;color:var(--mood-color);transition:color .65s ease}
+.signature i{width:2px;height:var(--peak);background:currentColor;
+  border-radius:2px;box-shadow:0 0 7px currentColor;
+  animation:echo-wave var(--tempo,2s) ease-in-out var(--phase) infinite alternate}
+@keyframes echo-wave{from{transform:scaleY(.26);opacity:.48}to{transform:scaleY(1);opacity:1}}
+[data-mood="blues"]{--tempo:2.9s}
+[data-mood="settling"]{--tempo:2.1s}
+[data-mood="momentum"]{--tempo:1.05s}
+[data-mood="drive"]{--tempo:.78s}
+[data-mood="relief"]{--tempo:1.85s}
+[data-mood="freedom"]{--tempo:1.25s}
+[data-mood="reset"]{--tempo:3.5s}
+#log .signature{margin-left:12px;--tempo:.4s}
+#log .fresh{position:relative;overflow:hidden;flex-shrink:0}
+#log .fresh:after,.composer:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 30%,rgba(var(--mood-rgb),.14),transparent 70%);
+  animation:echo-sweep .95s ease-out both}
+@keyframes echo-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.composer{position:relative;overflow:hidden;width:100%}
+.composer:after{top:auto;height:2px;animation:none;opacity:0;background:linear-gradient(90deg,transparent,var(--mood-color),transparent)}
+.composer:focus-within:after{animation:echo-sweep .9s ease-out;opacity:1;transform:translateX(100%)}
+#box:focus{border-color:var(--mood-color);outline-offset:-2px}
+#send{transition:background .35s,color .35s,box-shadow .35s,opacity .25s}
+#send:hover:not(:disabled),#send:focus-visible{background:rgba(var(--mood-rgb),.16);box-shadow:inset 0 0 0 1px rgba(var(--mood-rgb),.38)}
+.hero__body{align-items:safe center}
+.panel h1.returning{font-size:clamp(34px,4.55vw,80px);overflow-wrap:anywhere;max-width:100%}
+@media(max-width:720px){.panel h1.returning{font-size:clamp(30px,10vw,58px)}}
+@media(prefers-reduced-motion:reduce){.signature i,#log .fresh:after,.composer:focus-within:after{animation:none!important}
+#log .fresh:after,.composer:after{display:none}}
+#log p[data-mood]{
+  border-left:2px solid var(--mood-color);
+  background:linear-gradient(90deg,rgba(var(--mood-rgb),.105),rgba(255,255,255,.045) 70%);
+  transition:border-color .65s var(--ease-premium),background .65s var(--ease-premium);
+}
+html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
+@media(prefers-reduced-motion:reduce){
+  html.echoid-opening-active .mood-glow{opacity:1}
+}
+
 </style>
 
 <script>
@@ -204,13 +276,17 @@ html.echoid-opening-active .chat-wrap{opacity:var(--echoid-chat,0)}
   </div>
   <main class="hero__body">
     <div class="panel">
-      <h1>Hi HUMAN</h1>
+      <h1 id="greeting">Hi HUMAN</h1>
       <p class="tag">Your AI assistant.</p>
+      <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
+        <span class="signature" id="wave" aria-hidden="true"></span>
+        <span id="mood-label">Daily mood</span>
+      </div>
 
-      <div class="chat-wrap">
-        <div id="log"></div>
+      <div class="chat-wrap" id="chat-wrap">
+        <div id="log" role="log" aria-label="Conversation"></div>
         <label class="sr" for="box">Message</label>
-        <input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off">
+        <div class="composer"><input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off"></div>
         <button id="send" class="btn btn--solid" type="button">Send</button>
 <button id="clear" class="btn btn--solid" type="button">
     Clear Chat
@@ -245,10 +321,68 @@ const log = document.getElementById('log');
 const box = document.getElementById('box');
 const send = document.getElementById('send');
 
+// Server-provided mood metadata. Never infer mood from the user's messages.
+const moodIndicator = document.getElementById('mood-glow');
+const moodLabel = document.getElementById('mood-label');
+const knownMoods = new Set([
+  'neutral', 'annoyed', 'cozy', 'surprised', 'panic', 'shy',
+  'happy', 'sad', 'angry', 'playful'
+]);
+function normalizeMood(value) {
+  return knownMoods.has(value) ? value : 'neutral';
+}
+// The header follows Malaysia time, independently of the latest reply.
+const weekdayMoods = Object.freeze({
+  Monday:'Blues', Tuesday:'Settling', Wednesday:'Momentum',
+  Thursday:'Drive', Friday:'Relief', Saturday:'Freedom', Sunday:'Reset'
+});
+const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday:'long', timeZone:'Asia/Kuala_Lumpur'
+});
+const hourFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone:'Asia/Kuala_Lumpur', hour:'2-digit', hourCycle:'h23'
+});
+function wave(element) {
+  [4,9,6,15,10,20,12,7,14,8,4].forEach((peak,i)=>{
+    const bar=document.createElement('i');
+    bar.style.setProperty('--peak',peak+'px');
+    bar.style.setProperty('--phase',(-i*.23)+'s');
+    element.appendChild(bar);
+  });
+}
+wave(document.getElementById('wave'));
+let returning = messages.some(m=>m.role==='assistant');
+function greetingFor(day,hour) {
+  if(!returning) return 'Hi HUMAN';
+  if(hour<5 || hour>=22) return 'Still awake?';
+  if(hour<12) return 'Morning.';
+  if(day==='Friday' && hour>=17) return 'Finally Friday';
+  if(day==='Sunday' && hour>=18) return 'Winding down?';
+  return hour<18 ? 'Welcome back' : 'Good evening';
+}
+function refreshDailyMood(now = new Date()) {
+  const day = weekdayFormatter.format(now);
+  const mood = weekdayMoods[day];
+  if (!mood) return;
+  const greeting=document.getElementById('greeting');
+  const line=greetingFor(day,Number(hourFormat.format(now)));
+  if(greeting.textContent!==line) greeting.textContent=line;
+  greeting.classList.toggle('returning',returning);
+  document.getElementById('chat-wrap').dataset.mood=mood.toLowerCase();
+  const label = day + ' · ' + mood;
+  moodIndicator.dataset.mood = mood.toLowerCase();
+  if (moodLabel.textContent !== label) moodLabel.textContent = label;
+}
+refreshDailyMood();
+setInterval(refreshDailyMood, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshDailyMood();
+});
 // Display a message
-function show(who, text) {
+function show(who, text, mood) {
   const p = document.createElement('p');
   p.textContent = who + ': ' + text;
+  if (who === 'ECHOID' && mood !== undefined) p.dataset.mood = normalizeMood(mood);
   log.appendChild(p);
   log.scrollTop = log.scrollHeight;
   return p;
@@ -266,7 +400,8 @@ function saveHistory() {
 messages.forEach(message => {
   show(
     message.role === 'user' ? 'You' : 'ECHOID',
-    message.content
+    message.content,
+    message.role === 'assistant' ? normalizeMood(message.mood) : undefined
   );
 });
 
@@ -295,7 +430,13 @@ async function sendMessage() {
 
   send.disabled = true;
 
-  const wait = show('ECHOID', 'thinking...');
+  const wait = show('ECHOID', 'Thinking…');
+  const pulse = document.createElement('span');
+  pulse.className='signature';
+  pulse.setAttribute('aria-hidden','true');
+  wave(pulse);
+  wait.appendChild(pulse);
+  log.scrollTop=log.scrollHeight;
 
   try {
     const r = await fetch('/chat', {
@@ -319,11 +460,18 @@ async function sendMessage() {
 
     const data = await r.json();
 
+    if (typeof data.reply !== 'string') throw new Error('Invalid server reply');
+    const mood = normalizeMood(data.mood);
+    refreshDailyMood();
     wait.textContent = 'ECHOID: ' + data.reply;
+    wait.dataset.mood = mood;
+    wait.classList.add('fresh');
+    log.scrollTop=log.scrollHeight;
 
     messages.push({
       role: 'assistant',
-      content: data.reply
+      content: data.reply,
+      mood: mood
     });
 
     // NEW: Automatically save the conversation
@@ -334,8 +482,7 @@ async function sendMessage() {
     }
 
   } catch (e) {
-    wait.textContent = 'Error: ' + e.message +
-      ' (check the uvicorn window)';
+    wait.textContent = 'Could not get a reply. Please try again.';
 
     messages.pop();
 
@@ -351,11 +498,13 @@ document.getElementById('clear').onclick = () => {
 
     if (send.disabled) return;
 
+    returning=false;
     messages.length = 0;
 
     localStorage.removeItem("echoid_history");
 
     log.innerHTML = "";
+    refreshDailyMood();
 };
 
 box.addEventListener('keydown', e => {
