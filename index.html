@@ -251,6 +251,232 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 .charge:before{content:"";display:block;height:100%;width:var(--energy,65%);background:var(--mood-color);box-shadow:0 0 7px currentColor;transition:width .8s ease}
 #energy-note{opacity:0;transition:opacity .25s}
 #soul:hover ~ #energy-note,#soul:focus ~ #energy-note,#soul[data-state="tap"] ~ #energy-note{opacity:1}
+
+
+/* ECHOID 4.1.2 — SOCIAL BATTERY */
+
+#mood-glow{
+  width:100%;
+  position:relative;
+  gap:7px;
+}
+
+#social{
+  margin-left:auto;
+  flex:none;
+  --ink:#adb6c6;
+  color:var(--ink);
+}
+
+#social summary{
+  list-style:none;
+  cursor:pointer;
+  letter-spacing:.09em;
+  font-size:10px;
+  padding:5px 0;
+}
+
+#social summary::-webkit-details-marker{
+  display:none;
+}
+
+#social summary span{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:9px;
+  margin-top:5px;
+}
+
+#social strong{
+  font:500 12px var(--font-mono);
+  letter-spacing:0;
+}
+
+#social i{
+  display:block;
+  position:relative;
+  border:1px solid;
+  border-radius:4px;
+  padding:2px;
+  width:36px;
+  height:15px;
+  transition:transform .3s,filter .3s;
+}
+
+#social i:after{
+  content:"";
+  position:absolute;
+  right:-4px;
+  top:4px;
+  background:currentColor;
+  width:2px;
+  height:5px;
+  border-radius:1px;
+}
+
+#social b{
+  display:block;
+  height:100%;
+  background:currentColor;
+  width:var(--level,0%);
+  transition:width .8s ease;
+  mask:repeating-linear-gradient(
+    90deg,
+    #000 0 5px,
+    transparent 5px 6px
+  );
+}
+
+#social:hover i,
+#social[open] i{
+  transform:translateY(-2px);
+  filter:drop-shadow(0 0 5px currentColor);
+}
+
+#social small{
+  position:absolute;
+  right:0;
+  top:100%;
+  z-index:5;
+  background:#10131c;
+  border:1px solid #ffffff30;
+  color:white;
+  font:12px/1.5 var(--font-mono);
+  padding:10px;
+  max-width:100%;
+  letter-spacing:0;
+  text-transform:none;
+}
+
+
+/* LIVING DIALOGUE */
+
+#log p{
+  flex:none;
+  transition:box-shadow .25s,transform .25s;
+}
+
+#log p.mine{
+  align-self:flex-end;
+  max-width:92%;
+  border-left:0;
+  border-right:2px solid var(--mood-color);
+}
+
+#log p.thinking{
+  color:var(--mood-color);
+  border-color:currentColor;
+}
+
+.thinking i{
+  display:inline-block;
+  width:4px;
+  height:4px;
+  margin-left:5px;
+  border-radius:50%;
+  background:currentColor;
+}
+
+#log p:hover,
+.btn:hover:not(:disabled){
+  box-shadow:inset 0 0 20px
+    rgba(var(--mood-rgb),.13);
+}
+
+#chat-wrap .btn{
+  transition:
+    transform .2s,
+    background .3s,
+    box-shadow .3s;
+}
+
+
+/* MOBILE RESPONSIVENESS */
+
+@media(max-width:420px){
+  #soul{
+    width:58px;
+  }
+
+  #mood-label{
+    letter-spacing:.05em;
+    line-height:1.6;
+  }
+}
+
+
+/* INTERACTIVE ANIMATIONS */
+
+@media(prefers-reduced-motion:no-preference){
+
+  #log .sent{
+    animation:arrive .35s ease-out;
+    --dx:12px;
+  }
+
+  #log .fresh,
+  #social small{
+    animation:arrive .45s ease-out;
+  }
+
+  .thinking i{
+    animation:orbit 1s infinite ease-in-out;
+  }
+
+  .thinking i:nth-child(2){
+    animation-delay:.14s;
+  }
+
+  .thinking i:nth-child(3){
+    animation-delay:.28s;
+  }
+
+  #send:disabled{
+    animation:breath 1.4s infinite alternate;
+  }
+
+  #log p:active,
+  #chat-wrap .btn:active:not(:disabled){
+    transform:scale(.975);
+  }
+
+  #box:focus{
+    box-shadow:inset 0 -10px 18px -16px
+      var(--mood-color);
+  }
+}
+
+@keyframes arrive{
+  from{
+    opacity:0;
+    transform:translate(var(--dx,-8px),5px);
+  }
+  to{
+    opacity:1;
+    transform:none;
+  }
+}
+
+@keyframes orbit{
+  0%,65%,100%{
+    opacity:.35;
+  }
+
+  32%{
+    transform:translateY(-5px);
+    opacity:1;
+    box-shadow:0 0 8px currentColor;
+  }
+}
+
+@keyframes breath{
+  to{
+    opacity:.85;
+    background:rgba(var(--mood-rgb),.18);
+  }
+}
+
 </style>
 
 <script>
@@ -298,7 +524,22 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
       <p class="tag">Your AI assistant.</p>
       <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
         <button type="button" id="soul" aria-label="React with ECHOID"><span class="eye">-</span><span class="mouth">w</span><span class="eye">-</span><span class="sleep-note">zzZ</span></button>
-        <span class="day-stack"><span id="mood-label">Daily mood</span><span class="charge" aria-hidden="true"></span></span><span id="energy-note"></span>
+        <span class="day-stack"><span id="mood-label">Daily mood</span></span>
+
+        <details id="social">
+          <summary>
+            Social tokens
+            <span>
+              <i aria-hidden="true"><b></b></i>
+              <strong>—</strong>
+            </span>
+          </summary>
+
+          <small>
+            Shared tokens per minute.
+            Updates after an AI reply.
+          </small>
+        </details>
       </div>
 
       <div class="chat-wrap" id="chat-wrap">
@@ -483,8 +724,8 @@ function refreshDailyMood(now = new Date()) {
   night=hour<5||hour>=23;
   energy=energyAt(hour);
   moodIndicator.style.setProperty('--energy',energy+'%');
-  face.title='Energy: '+energy+'% · '+localZone;
-  document.getElementById('energy-note').textContent=energy+'%';
+  face.title=day+' · '+mood;
+
   drawFace();
   const line=greetingFor(day,hour);
   if(greeting.textContent!==line) greeting.textContent=line;
@@ -560,6 +801,7 @@ function show(who, text, mood, saved) {
   const p = document.createElement('p');
   if(who==='ECHOID' && mood!==undefined)paintReply(p,text,mood,saved);
   else p.textContent=who+': '+text;
+  if(who==='You') p.classList.add('mine');
   log.appendChild(p);
   log.scrollTop = log.scrollHeight;
   return p;
@@ -708,6 +950,55 @@ function memoryFor(text) {
   }
 }
 
+const battery = document.getElementById('social');
+
+let expiry;
+
+function updateTokens(r) {
+  const raw = r.headers.get('X-Social-Tokens');
+
+  if (!raw) return;
+
+  const [left,cap] = raw.split('/').map(Number);
+
+  if (!(cap > 0 && left >= 0 && left <= cap)) return;
+
+  const pct = 100 * left / cap;
+
+  const color =
+    pct <= 15 ? '#ff899c' :
+    pct <= 35 ? '#ffcd88' :
+    '#84edd5';
+
+  battery.style.setProperty('--level',pct+'%');
+  battery.style.setProperty('--ink',color);
+
+  const count = battery.querySelector('strong');
+  const info = battery.querySelector('small');
+
+  count.textContent = left.toLocaleString();
+
+  info.textContent =
+    left.toLocaleString()+' / '+cap.toLocaleString()
+    +' shared tokens per minute · '
+    +new Date().toLocaleTimeString();
+
+  clearTimeout(expiry);
+
+  expiry = setTimeout(()=>{
+    count.textContent='—';
+
+    battery.style.removeProperty('--level');
+    battery.style.removeProperty('--ink');
+
+    info.textContent='Last reading: '+info.textContent;
+  },60000);
+}
+
+battery.addEventListener('toggle',()=>{
+  if(battery.open) react('curious',1000);
+});
+
 async function sendMessage() {
   const text = box.value.trim();
 
@@ -724,7 +1015,7 @@ async function sendMessage() {
 
   if (memory === null) return;
 
-  show('You', text);
+  show('You', text).classList.add('sent');
 
   messages.push({
     role: 'user',
@@ -733,7 +1024,13 @@ async function sendMessage() {
 
   send.disabled = true;
 
-  const wait = show('ECHOID', 'Thinking…');
+  const wait = show('ECHOID', 'Thinking');
+
+  wait.classList.add('thinking');
+
+  for(let j=0;j<3;j++){
+    wait.appendChild(document.createElement('i'));
+  }
   busy=true;
   reaction='';
   clearTimeout(reactionTimer);
@@ -761,6 +1058,7 @@ async function sendMessage() {
       })
     });
 
+    updateTokens(r);
     if (!r.ok) {
       const info=await r.json().catch(()=>null);
       const retry=Number(r.headers.get('Retry-After'));
@@ -807,6 +1105,7 @@ async function sendMessage() {
     messages.pop();
 
   } finally {
+    wait.classList.remove('thinking');
     clearTimeout(deadline);
     busy=false;
     wake();
@@ -831,6 +1130,15 @@ document.getElementById('clear').onclick = () => {
     try{localStorage.removeItem("echoid_history");}catch{}
 
     log.innerHTML = "";
+
+    react('tap',600);
+
+    if(!still.matches && box.animate){
+      box.animate([
+        {opacity:0,transform:'translateY(6px)'},
+        {opacity:1,transform:'none'}
+      ],300);
+    }
     refreshDailyMood();
 };
 

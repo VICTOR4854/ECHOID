@@ -38,6 +38,12 @@ class Guard:
                                 (b'referrer-policy',b'no-referrer')])
                 if chat:
                     headers.append((b'cache-control',b'no-store'))
+
+                    if "social" in metrics:
+                        headers.append((
+                            b'x-social-tokens',
+                            metrics["social"].encode("ascii")
+                        ))
             await send(msg)
 
         async def reject(code, detail, headers=None):

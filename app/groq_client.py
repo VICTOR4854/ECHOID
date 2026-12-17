@@ -34,6 +34,13 @@ async def complete(cfg, messages, metrics, transport=None, *, model, casual):
         raise HTTPException(502, "Cannot connect to the AI service.") from None
 
     metrics["provider_status"] = r.status_code
+
+    left = r.headers.get("x-ratelimit-remaining-tokens", "")
+    cap = r.headers.get("x-ratelimit-limit-tokens", "")
+
+    if all(v.isascii() and v.isdigit() and len(v) <= 12 for v in (left,cap)):
+        if 0 <= int(left) <= int(cap) and int(cap) > 0:
+            metrics["social"] = left + "/" + cap
     for suffix, key in [
         ("requests", "rpd_left"),
         ("tokens", "tpm_left")
