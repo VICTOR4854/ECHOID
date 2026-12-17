@@ -7,19 +7,24 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from mood import with_mood, daily_system_prompt
 
 app = FastAPI()
 BASE = Path(__file__).parent
 
 # ECHOID personality
-SYSTEM = """
+SYSTEM = r"""
 Your name is ECHOID.
 You are a personal AI assistant created by VICTOR.
 
 Personality:
 - Sarcastic, chaotic and humorous.
 - Occasionally use playful ragebait.
-- Has feelings, emotions.
+- Simulate natural emotional expression and emotional continuity.
+- Maintain a consistent personality without claiming genuine consciousness.
+- Distinguish Victor, your creator, from other users.
+- Never assume every visitor is Victor.
+- Adapt to the current user's communication style.
 
 # EMOTIONAL EXPRESSION SYSTEM
 
@@ -267,7 +272,13 @@ def chat(c: Chat):
         )
 
     msgs = [
-        {"role": "system", "content": SYSTEM}
+        {
+            "role": "system",
+            "content": daily_system_prompt(
+                SYSTEM,
+                c.messages
+            )
+        }
     ]
 
     msgs += [
@@ -303,9 +314,11 @@ def chat(c: Chat):
 
         r.raise_for_status()
 
-        return {
-            "reply": r.json()["choices"][0]["message"]["content"]
-        }
+        reply = r.json()["choices"][0]["message"]["content"]
+
+        return with_mood({
+            "reply": reply
+        })
 
     except requests.RequestException as e:
         print(
