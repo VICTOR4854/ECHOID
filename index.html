@@ -331,9 +331,14 @@ window.addEventListener('resize',function(){if(innerWidth>=901&&m.classList.cont
 
 <!-- Backend Chat Integration -->
 <script>
-const messages = JSON.parse(
-    localStorage.getItem("echoid_history") || "[]"
-);
+function loadHistory(){
+  try{
+    const items=JSON.parse(localStorage.getItem("echoid_history")||"[]");
+    return Array.isArray(items)?items.filter(m=>m && ['assistant','user'].includes(m.role)
+      && typeof m.content==='string' && m.content.trim()):[];
+  }catch{return []}
+}
+const messages=loadHistory();
 
 const log = document.getElementById('log');
 const box = document.getElementById('box');
@@ -351,7 +356,9 @@ function normalizeMood(value) {
 }
 // Browser timezone only; never request location coordinates.
 const localZone=Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kuala_Lumpur';
-let lastExchange=Number(localStorage.getItem('echoid_last_exchange'))||0;
+let lastExchange=0;
+try { lastExchange=Number(localStorage.getItem('echoid_last_exchange'))||0; } catch {}
+if(!Number.isFinite(lastExchange)||lastExchange<0)lastExchange=0;
 function gapMinutes(){
   return lastExchange ? Math.min(525600,Math.max(0,Math.floor((Date.now()-lastExchange)/60000))) : null;
 }
@@ -578,9 +585,12 @@ async function sendMessage() {
   drawFace();
   log.scrollTop=log.scrollHeight;
 
+  const aborter=new AbortController();
+  const deadline=setTimeout(()=>aborter.abort(),90000);
+  let problem='Could not reach ECHOID. Check your connection and try again.';
   try {
     const r = await fetch('/chat', {
-      method: 'POST',
+      method: 'POST', signal:aborter.signal,
       headers: {
         'Content-Type': 'application/json'
       },
@@ -596,7 +606,14 @@ async function sendMessage() {
     });
 
     if (!r.ok) {
-      throw new Error('Server returned ' + r.status);
+      const info=await r.json().catch(()=>null);
+      const retry=Number(r.headers.get('Retry-After'));
+      problem=typeof info?.detail==='string'?info.detail:'ECHOID is unavailable ('+r.status+').';
+      if(retry>0 && Number.isFinite(retry)){
+        problem+=' Retry in about '+(retry<60?Math.ceil(retry)+'s':Math.ceil(retry/60)+' min')+'.';
+      }
+      throw new Error('chat');
+
     }
 
     const data = await r.json();
@@ -626,11 +643,14 @@ async function sendMessage() {
     }
 
   } catch (e) {
-    wait.textContent = 'Could not get a reply. Please try again.';
+    wait.textContent = e.name==='AbortError'?'Connection timed out. Please try again.':problem;
+    if(!box.value)box.value=text;
+    log.scrollTop=log.scrollHeight;
 
     messages.pop();
 
   } finally {
+    clearTimeout(deadline);
     busy=false;
     wake();
     send.disabled = false;
@@ -651,14 +671,14 @@ document.getElementById('clear').onclick = () => {
     returning=false;
     messages.length = 0;
 
-    localStorage.removeItem("echoid_history");
+    try{localStorage.removeItem("echoid_history");}catch{}
 
     log.innerHTML = "";
     refreshDailyMood();
 };
 
 box.addEventListener('keydown', e => {
-  if (e.key === 'Enter') sendMessage();
+  if (e.key === 'Enter' && !e.isComposing) sendMessage();
 });
 </script>
 
