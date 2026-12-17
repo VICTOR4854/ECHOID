@@ -557,6 +557,128 @@ if (location.protocol === 'file:') {
   show('Error', 'Open http://localhost:8000 instead of double-clicking this file.');
 }
 
+// ECHOID 4.1 — Personal Memory System
+
+function memoryFor(text) {
+  const id = 'echoid_memory_v1';
+  const cmd = text.toLowerCase();
+
+  const list =
+    /^what do you remember\??$/.test(cmd) ||
+    cmd === '/memory';
+
+  const last = /^\/?forget that[.!]?$/.test(cmd);
+  const local = list || last || cmd.startsWith('/');
+
+  const note = s => {
+    show('Memory', s);
+    return null;
+  };
+
+  const valid = /^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,49}$/u;
+
+  try {
+    // Delete all memories
+    if (cmd === '/forget all') {
+      if (!confirm('Delete all saved preferences?'))
+        return null;
+
+      localStorage.removeItem(id);
+      return note('Saved preferences deleted.');
+    }
+
+    const raw = localStorage.getItem(id);
+    const db = JSON.parse(raw || '{}');
+    const now = Date.now();
+    const facts = {};
+
+    // Load memories and remove expired ones
+    for (const key of ['name', 'city', 'language']) {
+      const item = db[key];
+
+      if (
+        typeof item?.value === 'string' &&
+        valid.test(item.value) &&
+        Number.isFinite(item.time) &&
+        now - item.time < 90 * 86400000
+      ) {
+        facts[key] = item.value;
+      } else {
+        delete db[key];
+      }
+    }
+
+    if (raw && raw !== JSON.stringify(db)) {
+      localStorage.setItem(id, JSON.stringify(db));
+    }
+
+    // Normal conversation
+    if (!local) return facts;
+
+    // Display saved memories
+    if (list) {
+      return note(
+        Object.entries(facts)
+          .map(([k,v]) => k + ': ' + v)
+          .join(' · ') || 'Nothing saved.'
+      );
+    }
+
+    // Save or update memory
+    const save = text.match(
+      /^\/remember\s+(name|city|language)\s*=\s*(.+)$/i
+    );
+
+    if (save && valid.test(save[2])) {
+      if (
+        !Object.keys(facts).length &&
+        !confirm(
+          'Save on this browser and send saved facts ' +
+          'with future chats to ECHOID and its AI provider?'
+        )
+      ) return null;
+
+      const key = save[1].toLowerCase();
+
+      db[key] = {
+        value: save[2],
+        time: now
+      };
+
+      localStorage.setItem(id, JSON.stringify(db));
+
+      return note('Saved ' + key + '.');
+    }
+
+    // Forget a specific memory
+    const key = last
+      ? Object.keys(facts).sort(
+          (a,b) => db[b].time - db[a].time
+        )[0]
+      : cmd.match(/^\/forget (name|city|language)$/)?.[1];
+
+    if (last || key) {
+      if (!facts[key])
+        return note('Nothing saved for that.');
+
+      delete db[key];
+
+      localStorage.setItem(id, JSON.stringify(db));
+
+      return note('Forgot ' + key + '.');
+    }
+
+    return note(
+      'Try /remember city = Penang, /memory or /forget city.'
+    );
+
+  } catch {
+    return local
+      ? note('Cannot access memory. Check browser storage.')
+      : {};
+  }
+}
+
 async function sendMessage() {
   const text = box.value.trim();
 
@@ -567,7 +689,11 @@ async function sendMessage() {
     return;
   }
 
+  const memory = memoryFor(text);
+
   box.value = '';
+
+  if (memory === null) return;
 
   show('You', text);
 
@@ -597,7 +723,8 @@ async function sendMessage() {
 
       // Send recent messages to the AI
       body: JSON.stringify({
-        tz:localZone, gap_minutes:gapMinutes(),
+          memory,
+          tz:localZone, gap_minutes:gapMinutes(),
         messages: messages.slice(-19).map(m => ({
           role: m.role,
           content: m.content.slice(0, 1000)
