@@ -238,21 +238,13 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 }
 
 
-/* Each reply carries a small, interactive snapshot of the core. */
-#soul,.reply-face{border:0;background:none;padding:0;cursor:pointer;color:var(--mood-color)}
-#soul:focus-visible,.reply-face:focus-visible{outline:1px solid currentColor;outline-offset:2px}
-.reply-face{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
-  min-width:46px;min-height:32px;margin:-4px 0 -4px 5px;touch-action:manipulation;
-  font:500 17px/1 var(--font-mono);text-shadow:0 0 10px rgba(var(--mood-rgb),.56);
-  transition:transform .2s ease, text-shadow .2s ease}
-.reply-face span{display:inline-block}
-.reply-face .eye{animation:reply-blink 6.4s var(--offset) infinite}
-@keyframes reply-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
-.reply-face[data-react="hover"]{transform:translateY(-2px) scale(1.1)}
-.reply-face[data-react="tap"],#soul[data-state="tap"]{animation:face-pop .42s ease-out}
+/* Only the primary core displays facial expressions. */
+#soul{border:0;background:none;padding:0;cursor:pointer;color:var(--mood-color)}
+#soul:focus-visible{outline:1px solid currentColor;outline-offset:2px}
+#soul[data-state="tap"]{animation:face-pop .42s ease-out}
 @keyframes face-pop{35%{transform:translateY(-3px) scale(1.16) rotate(-5deg)}70%{transform:scale(.96)}}
 @media(prefers-reduced-motion:reduce){
- .reply-face,.reply-face .eye,#soul[data-state="tap"]{transition:none!important;animation:none!important;transform:none!important}
+ #soul[data-state="tap"]{transition:none!important;animation:none!important;transform:none!important}
 }
 .day-stack{display:grid;gap:6px}
 .charge{height:2px;background:rgba(var(--mood-rgb),.16)}
@@ -474,11 +466,11 @@ document.addEventListener('visibilitychange', () => {
 });
 // Only remove known edge expressions. Keep quoted examples, code and user text.
 const expressions = [
-  ['cozy','UwU','UwU','=w=','-w-','u_u','(˘ω˘)','(－_－) zzZ'],
+  ['cozy','UwU','UwU','=w=','-w-','u_u','(˘ω˘)','(－_－) zzZ','(－_－)','=_='],
   ['surprised','OwO','OwO','O_O','o.o'],
-  ['playful','¬‿¬','(¬‿¬)','¬‿¬','(￣▽￣)',':P',';)','(⌐■_■)'],
+  ['playful','¬‿¬','(¬‿¬)','¬‿¬','(￣▽￣)','(￣▽￣;)','(￣▽￣;)ゞ',':P',';)','(⌐■_■)'],
   ['annoyed','-_-','-_-','¬_¬','(¬_¬)','(￢_￢)','ಠ_ಠ'],
-  ['happy','^_^','^_^','(＾▽＾)','(≧▽≦)',':D','(•̀ᴗ•́)و'],
+  ['happy','^_^','^_^','(＾▽＾)','(≧▽≦)','^‿^','(≧∀≦)',':D','(•̀ᴗ•́)و'],
   ['shy','>n<','>n<','>///<','>_<','(⁄ ⁄•⁄ω⁄•⁄ ⁄)'],
   ['sad','T_T','T_T','QwQ',';_;','(╥_╥)','(╥﹏╥)'],
   ['panic','°Д°','(；´Д｀)','(;´Д`)','(ﾟДﾟ)','(；ﾟДﾟ)','Σ(°ロ°)'],
@@ -487,10 +479,10 @@ const expressions = [
 ];
 const faceMap=new Map();
 for(const [tone,compact,...variants] of expressions){
-  for(const v of variants)faceMap.set(v.toLowerCase(),{tone,compact});
+  for(const v of [compact,...variants])faceMap.set(v.toLowerCase(),{tone,compact});
 }
 const tokens=[...faceMap.keys()].sort((a,b)=>b.length-a.length);
-function parseReply(text,mood,saved){
+function parseReply(text,mood,saved,depth=0){
   let body=text.trim(), tone=normalizeMood(mood), glyph='';
   const lower=body.toLowerCase();
   const clean=lower.replace(/[!?.,。！？]+$/u,'');
@@ -512,6 +504,10 @@ function parseReply(text,mood,saved){
     body=(body.slice(0,start).trimEnd()+body.slice(end)).trim();
     break;
   }
+  if(depth<5 && glyph && body && body!==text.trim() && /[\s]/.test(body)){
+    const next=parseReply(body,tone,glyph,depth+1);
+    body=next.body;
+  }
   const byTone=expressions.find(row=>row[0]===tone);
   if(!glyph)glyph=tone!=='neutral'&&byTone?byTone[1]:baseline;
   if(typeof saved==='string' && [...saved].length===3)glyph=saved;
@@ -521,32 +517,7 @@ function paintReply(p,text,mood,saved){
   const {body,tone,glyph}=parseReply(text,mood,saved);
   p.textContent='ECHOID: '+body;
   p.dataset.mood=tone;
-  const button=document.createElement('button');
-  button.type='button';
-  button.className='reply-face';
-  button.setAttribute('aria-label','ECHOID '+glyph+' — tap to react');
-  button.style.setProperty('--offset',(-Math.random()*6.4)+'s');
-  for(const part of ['eye','mouth','eye']){
-    const span=document.createElement('span');
-    span.className=part;
-    button.appendChild(span);
-  }
-  let timer;
-  function pose(value,kind=''){
-    button.dataset.react=kind;
-    [...value].forEach((ch,i)=>button.children[i].textContent=ch);
-  }
-  function respond(kind){
-    clearTimeout(timer);
-    const tap=kind==='tap';
-    pose(tap?'^‿^':glyph==='Owo'?'O_O':'Owo',kind);
-    react(tap?'tap':'curious',tap?1400:950);
-    timer=setTimeout(()=>pose(glyph),tap?1400:950);
-  }
-  button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')respond('hover')});
-  button.addEventListener('click',()=>respond('tap'));
-  pose(glyph);
-  p.appendChild(button);
+  if(!body) p.textContent='ECHOID reacted.';
   return glyph;
 }
 function show(who, text, mood, saved) {
