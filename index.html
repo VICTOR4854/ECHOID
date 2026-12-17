@@ -391,8 +391,37 @@ function expression(day,h){
 }
 let baseline='-w-', night=false, busy=false, idle=false, reaction='';
 let restTimer,reactionTimer,replyFace='';
+let restUntil = 0, restTick;
+
+function startRest(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return;
+
+  restUntil = Date.now() + seconds * 1000;
+  clearInterval(restTick);
+
+  function tick() {
+    const n = Math.max(
+      0,
+      Math.ceil((restUntil - Date.now()) / 1000)
+    );
+
+    send.textContent = n
+      ? 'Send · AI rest ' + Math.floor(n / 60)
+        + ':' + String(n % 60).padStart(2, '0')
+      : 'Send';
+
+    if (!n) clearInterval(restTick);
+
+    drawFace();
+  }
+
+  restTick = setInterval(tick, 1000);
+  tick();
+}
+
 function drawFace(){
-  const state=busy?'thinking':reaction||((idle||night)?'sleep':'awake');
+  const state = restUntil > Date.now() ? 'sleep' :
+    busy ? 'thinking' : reaction || ((idle || night) ? 'sleep' : 'awake');
   const text=({thinking:'owo',typing:'OwO',curious:energy<45?'-w-':'Owo',tap:energy<45?'=_=':'^‿^',double:energy<45?'-_-':'>n<',poked:'ಠ_ಠ',reply:replyFace,sleep:'-_-'}[state]||baseline);
   if(face.dataset.state===state && face.dataset.text===text)return;
   face.dataset.state=state;
@@ -736,6 +765,7 @@ async function sendMessage() {
       const info=await r.json().catch(()=>null);
       const retry=Number(r.headers.get('Retry-After'));
       problem=typeof info?.detail==='string'?info.detail:'ECHOID is unavailable ('+r.status+').';
+      if (r.status === 429) startRest(retry || 30);
       if(retry>0 && Number.isFinite(retry)){
         problem+=' Retry in about '+(retry<60?Math.ceil(retry)+'s':Math.ceil(retry/60)+' min')+'.';
       }
