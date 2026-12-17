@@ -192,21 +192,25 @@ html.echoid-opening-active .chat-wrap{opacity:var(--echoid-chat,0)}
   color:var(--mood-color);transition:color .65s var(--ease-premium);
 }
 
-/* Waveform bars share a clock, but start at different phases. */
-.signature{display:inline-flex;height:20px;gap:3px;align-items:center;
-  vertical-align:middle;color:var(--mood-color);transition:color .65s ease}
-.signature i{width:2px;height:var(--peak);background:currentColor;
-  border-radius:2px;box-shadow:0 0 7px currentColor;
-  animation:echo-wave var(--tempo,2s) ease-in-out var(--phase) infinite alternate}
-@keyframes echo-wave{from{transform:scaleY(.26);opacity:.48}to{transform:scaleY(1);opacity:1}}
-[data-mood="blues"]{--tempo:2.9s}
-[data-mood="settling"]{--tempo:2.1s}
-[data-mood="momentum"]{--tempo:1.05s}
-[data-mood="drive"]{--tempo:.78s}
-[data-mood="relief"]{--tempo:1.85s}
-[data-mood="freedom"]{--tempo:1.25s}
-[data-mood="reset"]{--tempo:3.5s}
-#log .signature{margin-left:12px;--tempo:.4s}
+/* Living emoticon inherits the weekday color. */
+#soul{position:relative;display:inline-flex;justify-content:center;align-items:center;
+ width:76px;height:38px;flex:none;font:400 29px/1 var(--font-mono);
+ text-transform:none;letter-spacing:0;user-select:none;touch-action:manipulation;
+ text-shadow:0 0 13px rgba(var(--mood-rgb),.42);animation:drift 5s ease-in-out infinite}
+#soul span{display:inline-block;transition:transform .18s,opacity .3s}
+#soul .eye{transform-origin:50% 54%}
+#soul[data-state="typing"] .eye{transform:scale(1.1,1.18)}
+#soul[data-state="thinking"] .mouth{animation:murmur .55s ease-in-out infinite alternate}
+#soul[data-state="sleep"]{animation-duration:8s}
+#soul .sleep-note{position:absolute;right:0;top:0;font-size:10px;opacity:0}
+#soul[data-state="sleep"] .sleep-note{opacity:.85;animation:dream 3s ease-in-out infinite}
+#soul.blink .eye{transform:scaleY(.07);transition-duration:.085s}
+@keyframes dream{50%{transform:translateY(-3px);opacity:.35}}
+@keyframes drift{50%{transform:translateY(-2px)}}
+@keyframes murmur{from{transform:scaleY(.65)}to{transform:translateY(2px) scaleY(1.1)}}
+@keyframes awaken{from{transform:scaleY(.06)}to{transform:scaleY(1)}}
+html.echoid-opening-active #soul .eye{animation:awaken .7s 3.25s backwards}
+@media(prefers-reduced-motion:reduce){#soul,#soul span{animation:none!important;transition:none!important}}
 #log .fresh{position:relative;overflow:hidden;flex-shrink:0}
 #log .fresh:after,.composer:after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(105deg,transparent 30%,rgba(var(--mood-rgb),.14),transparent 70%);
@@ -221,7 +225,7 @@ html.echoid-opening-active .chat-wrap{opacity:var(--echoid-chat,0)}
 .hero__body{align-items:safe center}
 .panel h1.returning{font-size:clamp(34px,4.55vw,80px);overflow-wrap:anywhere;max-width:100%}
 @media(max-width:720px){.panel h1.returning{font-size:clamp(30px,10vw,58px)}}
-@media(prefers-reduced-motion:reduce){.signature i,#log .fresh:after,.composer:focus-within:after{animation:none!important}
+@media(prefers-reduced-motion:reduce){#log .fresh:after,.composer:focus-within:after{animation:none!important}
 #log .fresh:after,.composer:after{display:none}}
 #log p[data-mood]{
   border-left:2px solid var(--mood-color);
@@ -233,6 +237,23 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
   html.echoid-opening-active .mood-glow{opacity:1}
 }
 
+
+/* Each reply carries a small, interactive snapshot of the core. */
+#soul,.reply-face{border:0;background:none;padding:0;cursor:pointer;color:var(--mood-color)}
+#soul:focus-visible,.reply-face:focus-visible{outline:1px solid currentColor;outline-offset:2px}
+.reply-face{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  min-width:46px;min-height:32px;margin:-4px 0 -4px 5px;touch-action:manipulation;
+  font:500 17px/1 var(--font-mono);text-shadow:0 0 10px rgba(var(--mood-rgb),.56);
+  transition:transform .2s ease, text-shadow .2s ease}
+.reply-face span{display:inline-block}
+.reply-face .eye{animation:reply-blink 6.4s var(--offset) infinite}
+@keyframes reply-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+.reply-face[data-react="hover"]{transform:translateY(-2px) scale(1.1)}
+.reply-face[data-react="tap"],#soul[data-state="tap"]{animation:face-pop .42s ease-out}
+@keyframes face-pop{35%{transform:translateY(-3px) scale(1.16) rotate(-5deg)}70%{transform:scale(.96)}}
+@media(prefers-reduced-motion:reduce){
+ .reply-face,.reply-face .eye,#soul[data-state="tap"]{transition:none!important;animation:none!important;transform:none!important}
+}
 </style>
 
 <script>
@@ -279,7 +300,7 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
       <h1 id="greeting">Hi HUMAN</h1>
       <p class="tag">Your AI assistant.</p>
       <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
-        <span class="signature" id="wave" aria-hidden="true"></span>
+        <button type="button" id="soul" aria-label="React with ECHOID"><span class="eye">-</span><span class="mouth">w</span><span class="eye">-</span><span class="sleep-note">zzZ</span></button>
         <span id="mood-label">Daily mood</span>
       </div>
 
@@ -342,15 +363,57 @@ const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
 const hourFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone:'Asia/Kuala_Lumpur', hour:'2-digit', hourCycle:'h23'
 });
-function wave(element) {
-  [4,9,6,15,10,20,12,7,14,8,4].forEach((peak,i)=>{
-    const bar=document.createElement('i');
-    bar.style.setProperty('--peak',peak+'px');
-    bar.style.setProperty('--phase',(-i*.23)+'s');
-    element.appendChild(bar);
-  });
+// Temporary reactions never overwrite the clock-based expression.
+const face=document.getElementById('soul');
+const still=window.matchMedia('(prefers-reduced-motion: reduce)');
+const dayFaces={Monday:'-_-',Tuesday:'-w-',Wednesday:'owo',Thursday:'¬‿¬',
+  Friday:'^_^',Saturday:'UwU',Sunday:'=w='};
+function expression(day,h){
+  if(h<5) return '-_-';
+  if(h<9) return day==='Monday'?'-_-':'=_=';
+  if(h<12) return dayFaces[day];
+  if(h<14) return '=w=';
+  if(h<18) return ['Wednesday','Thursday'].includes(day)?'OwO':dayFaces[day];
+  if(h<22) return ['Friday','Saturday'].includes(day)?'UwU':'¬‿¬';
+  return '-w-';
 }
-wave(document.getElementById('wave'));
+let baseline='-w-', night=false, busy=false, idle=false, reaction='';
+let restTimer,reactionTimer,replyFace='';
+function drawFace(){
+  const state=busy?'thinking':reaction||((idle||night)?'sleep':'awake');
+  const text=({thinking:'owo',typing:'OwO',curious:'Owo',tap:'^‿^',reply:replyFace,sleep:'-_-'}[state]||baseline);
+  if(face.dataset.state===state && face.dataset.text===text)return;
+  face.dataset.state=state;
+  face.dataset.text=text;
+  [...text].forEach((ch,i)=>face.children[i].textContent=ch);
+}
+function wake(){
+  clearTimeout(restTimer);
+  idle=false;
+  restTimer=setTimeout(()=>{idle=true;drawFace()},60000);
+  drawFace();
+}
+function react(kind,delay){
+  if(busy)return;
+  clearTimeout(reactionTimer);
+  reaction=kind;wake();
+  reactionTimer=setTimeout(()=>{reaction='';drawFace()},delay);
+}
+box.addEventListener('input',()=>react('typing',1250));
+face.addEventListener('pointerenter',()=>react('curious',1100));
+face.addEventListener('click',()=>react('tap',1400));
+document.addEventListener('pointerdown',wake,{passive:true});
+document.addEventListener('keydown',wake);
+function planBlink(){
+  setTimeout(()=>{
+    if(!still.matches&&!document.hidden&&face.dataset.state!=='sleep'){
+      face.classList.add('blink');
+      setTimeout(()=>face.classList.remove('blink'),135);
+    }
+    planBlink();
+  },3000+Math.random()*4000);
+}
+planBlink();
 let returning = messages.some(m=>m.role==='assistant');
 function greetingFor(day,hour) {
   if(!returning) return 'Hi HUMAN';
@@ -365,7 +428,11 @@ function refreshDailyMood(now = new Date()) {
   const mood = weekdayMoods[day];
   if (!mood) return;
   const greeting=document.getElementById('greeting');
-  const line=greetingFor(day,Number(hourFormat.format(now)));
+  const hour=Number(hourFormat.format(now));
+  baseline=expression(day,hour);
+  night=hour<5;
+  drawFace();
+  const line=greetingFor(day,hour);
   if(greeting.textContent!==line) greeting.textContent=line;
   greeting.classList.toggle('returning',returning);
   document.getElementById('chat-wrap').dataset.mood=mood.toLowerCase();
@@ -374,15 +441,92 @@ function refreshDailyMood(now = new Date()) {
   if (moodLabel.textContent !== label) moodLabel.textContent = label;
 }
 refreshDailyMood();
+wake();
 setInterval(refreshDailyMood, 30000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshDailyMood();
+  if (!document.hidden) { refreshDailyMood(); react("curious",900); }
 });
-// Display a message
-function show(who, text, mood) {
+// Only remove known edge expressions. Keep quoted examples, code and user text.
+const expressions = [
+  ['cozy','UwU','UwU','=w=','-w-','u_u','(˘ω˘)','(－_－) zzZ'],
+  ['surprised','OwO','OwO','O_O','o.o'],
+  ['playful','¬‿¬','(¬‿¬)','¬‿¬','(￣▽￣)',':P',';)','(⌐■_■)'],
+  ['annoyed','-_-','-_-','¬_¬','(¬_¬)','(￢_￢)','ಠ_ಠ'],
+  ['happy','^_^','^_^','(＾▽＾)','(≧▽≦)',':D','(•̀ᴗ•́)و'],
+  ['shy','>n<','>n<','>///<','>_<','(⁄ ⁄•⁄ω⁄•⁄ ⁄)'],
+  ['sad','T_T','T_T','QwQ',';_;','(╥_╥)','(╥﹏╥)'],
+  ['panic','°Д°','(；´Д｀)','(;´Д`)','(ﾟДﾟ)','(；ﾟДﾟ)','Σ(°ロ°)'],
+  ['angry','ಠ益ಠ','(｀Д´)','(╬ಠ益ಠ)','(╯°□°)╯','(ง •̀_•́)ง'],
+  ['neutral','._.','._.','¯\\_(ツ)_/¯']
+];
+const faceMap=new Map();
+for(const [tone,compact,...variants] of expressions){
+  for(const v of variants)faceMap.set(v.toLowerCase(),{tone,compact});
+}
+const tokens=[...faceMap.keys()].sort((a,b)=>b.length-a.length);
+function parseReply(text,mood,saved){
+  let body=text.trim(), tone=normalizeMood(mood), glyph='';
+  const lower=body.toLowerCase();
+  const clean=lower.replace(/[!?.,。！？]+$/u,'');
+  for(const token of tokens){
+    let start=-1, end=-1;
+    for(const line of [lower,clean]){
+      const i=line.length-token.length;
+      if(line.endsWith(token) && (i===0 || /[\s!?,。！？.]/u.test(line[i-1]))){
+        start=i;end=line.length;break;
+      }
+    }
+    if(start<0 && lower.startsWith(token) && /\s/.test(body[token.length]||'')){
+      start=0;end=token.length;
+    }
+    if(start<0)continue;
+    const original=body.slice(start,end), match=faceMap.get(token);
+    glyph=[...original].length===3?original:match.compact;
+    if(tone==='neutral')tone=match.tone;
+    body=(body.slice(0,start).trimEnd()+body.slice(end)).trim();
+    break;
+  }
+  const byTone=expressions.find(row=>row[0]===tone);
+  if(!glyph)glyph=tone!=='neutral'&&byTone?byTone[1]:baseline;
+  if(typeof saved==='string' && [...saved].length===3)glyph=saved;
+  return {body,tone,glyph};
+}
+function paintReply(p,text,mood,saved){
+  const {body,tone,glyph}=parseReply(text,mood,saved);
+  p.textContent='ECHOID: '+body;
+  p.dataset.mood=tone;
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='reply-face';
+  button.setAttribute('aria-label','ECHOID '+glyph+' — tap to react');
+  button.style.setProperty('--offset',(-Math.random()*6.4)+'s');
+  for(const part of ['eye','mouth','eye']){
+    const span=document.createElement('span');
+    span.className=part;
+    button.appendChild(span);
+  }
+  let timer;
+  function pose(value,kind=''){
+    button.dataset.react=kind;
+    [...value].forEach((ch,i)=>button.children[i].textContent=ch);
+  }
+  function respond(kind){
+    clearTimeout(timer);
+    const tap=kind==='tap';
+    pose(tap?'^‿^':glyph==='Owo'?'O_O':'Owo',kind);
+    react(tap?'tap':'curious',tap?1400:950);
+    timer=setTimeout(()=>pose(glyph),tap?1400:950);
+  }
+  button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')respond('hover')});
+  button.addEventListener('click',()=>respond('tap'));
+  pose(glyph);
+  p.appendChild(button);
+  return glyph;
+}
+function show(who, text, mood, saved) {
   const p = document.createElement('p');
-  p.textContent = who + ': ' + text;
-  if (who === 'ECHOID' && mood !== undefined) p.dataset.mood = normalizeMood(mood);
+  if(who==='ECHOID' && mood!==undefined)paintReply(p,text,mood,saved);
+  else p.textContent=who+': '+text;
   log.appendChild(p);
   log.scrollTop = log.scrollHeight;
   return p;
@@ -401,7 +545,7 @@ messages.forEach(message => {
   show(
     message.role === 'user' ? 'You' : 'ECHOID',
     message.content,
-    message.role === 'assistant' ? normalizeMood(message.mood) : undefined
+    message.role === 'assistant' ? normalizeMood(message.mood) : undefined, message.face
   );
 });
 
@@ -431,11 +575,10 @@ async function sendMessage() {
   send.disabled = true;
 
   const wait = show('ECHOID', 'Thinking…');
-  const pulse = document.createElement('span');
-  pulse.className='signature';
-  pulse.setAttribute('aria-hidden','true');
-  wave(pulse);
-  wait.appendChild(pulse);
+  busy=true;
+  reaction='';
+  clearTimeout(reactionTimer);
+  drawFace();
   log.scrollTop=log.scrollHeight;
 
   try {
@@ -463,15 +606,16 @@ async function sendMessage() {
     if (typeof data.reply !== 'string') throw new Error('Invalid server reply');
     const mood = normalizeMood(data.mood);
     refreshDailyMood();
-    wait.textContent = 'ECHOID: ' + data.reply;
-    wait.dataset.mood = mood;
+    replyFace=paintReply(wait,data.reply,mood);
+    busy=false;
+    react('reply',3200);
     wait.classList.add('fresh');
     log.scrollTop=log.scrollHeight;
 
     messages.push({
       role: 'assistant',
       content: data.reply,
-      mood: mood
+      mood: wait.dataset.mood, face: replyFace
     });
 
     // NEW: Automatically save the conversation
@@ -487,6 +631,8 @@ async function sendMessage() {
     messages.pop();
 
   } finally {
+    busy=false;
+    wake();
     send.disabled = false;
     box.focus();
   }
@@ -498,6 +644,8 @@ document.getElementById('clear').onclick = () => {
 
     if (send.disabled) return;
 
+    clearTimeout(reactionTimer);
+    reaction=''; replyFace='';
     returning=false;
     messages.length = 0;
 
