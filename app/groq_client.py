@@ -1,0 +1,44 @@
+"""One provider call per AI turn. Never log keys, prompts, replies or upstream bodies."""
+import asyncio
+import httpx
+from fastapi import HTTPException
+
+URL = "https://api.groq.com/openai/v1/chat/completions"
+
+async def complete(cfg, messages, metrics, transport=None):
+    if not cfg.key:
+        raise HTTPException(503, "AI chat is not configured.")
+    metrics["groq_calls"] = 1
+    try:
+        async with asyncio.timeout(45):
+            async with httpx.AsyncClient(transport=transport, timeout=httpx.Timeout(40, connect=5)) as client:
+                r = await client.post(URL, headers={"Authorization":"Bearer " + cfg.key},
+                    json={"model":cfg.model,"messages":messages,
+                          "max_completion_tokens":1024,"stream":False})
+    except (TimeoutError, httpx.TimeoutException):
+        raise HTTPException(504, "AI took too long. Please try again.") from None
+    except httpx.HTTPError:
+        raise HTTPException(502, "Cannot connect to the AI service.") from None
+
+    metrics["provider_status"] = r.status_code
+    if r.status_code == 429:
+        delay = r.headers.get("retry-after", "")
+        headers = {"Retry-After":delay} if delay.isascii() and delay.isdigit() and len(delay)<=6 else {}
+        raise HTTPException(429, "AI provider limit reached. Try again later.", headers=headers)
+    if r.status_code in (401,403):
+        raise HTTPException(503, "AI authorization failed. Contact the site owner.")
+    if not r.is_success:
+        raise HTTPException(502, "AI service could not complete the request.")
+    try:
+        data = r.json()
+        reply = data["choices"][0]["message"]["content"]
+        if not isinstance(reply,str) or not reply.strip():
+            raise ValueError
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise HTTPException(502, "AI returned no usable reply. Please try again.") from None
+    usage = data.get("usage")
+    if isinstance(usage,dict):
+        for k in ("prompt_tokens","completion_tokens"):
+            if type(usage.get(k)) is int:
+                metrics[k] = usage[k]
+    return reply

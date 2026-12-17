@@ -1,0 +1,72 @@
+import asyncio
+from typing import Literal
+from fastapi import APIRouter, Request, HTTPException
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from .config import BASE
+from .limits import Window
+from .groq_client import complete
+from .mood import context, clock_answer, daily_system_prompt, with_mood
+
+class Msg(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user","assistant"]
+    content: str = Field(min_length=1,max_length=1000)
+
+    @field_validator("content")
+    @classmethod
+    def valid_text(cls, value):
+        if not value.strip() or "\x00" in value:
+            raise ValueError("Empty or invalid message")
+        return value
+
+class Chat(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    messages: list[Msg] = Field(min_length=1,max_length=20)
+    tz: str = Field(default="",max_length=64)
+    gap_minutes: int | None = Field(default=None,ge=0,le=525600,strict=True)
+
+def routes(cfg, transport):
+    api = APIRouter()
+    daily = Window(cfg.daily_calls,86400)
+    slots = asyncio.Semaphore(cfg.max_inflight)
+    persona = (BASE / "app" / "persona.txt").read_text(encoding="utf-8")
+
+    @api.get("/")
+    async def home():
+        return FileResponse(BASE / "index.html", headers={"Cache-Control":"no-cache"})
+
+    @api.get("/echoid.png")
+    async def icon():
+        path = BASE / "echoid.png"
+        return FileResponse(path) if path.is_file() else Response(status_code=204)
+
+    @api.get("/health")
+    async def health():
+        return {"status":"ok","version":"4.0"}
+
+    @api.post("/chat")
+    async def chat(c: Chat, request: Request):
+        metrics = request.state.metrics
+        if c.messages[-1].role != "user":
+            raise HTTPException(422,"End the conversation with a user message.")
+        ctx = context(c.tz, c.gap_minutes)
+        direct = clock_answer(c.messages[-1].content,ctx)
+        if direct:
+            metrics["route"]="clock"
+            return with_mood({"reply":direct},ctx)
+        metrics["route"]="ai"
+        if not cfg.key:
+            raise HTTPException(503,"AI chat is not configured.")
+        if slots.locked():
+            raise HTTPException(503,"ECHOID is busy. Try again shortly.",headers={"Retry-After":"5"})
+        async with slots:
+            retry = daily.check("shared")
+            if retry:
+                raise HTTPException(429,"ECHOID's shared 24-hour AI budget is used up.",
+                                    headers={"Retry-After":str(retry)})
+            messages = [{"role":"system","content":daily_system_prompt(persona,c.messages,ctx=ctx)}]
+            messages.extend(m.model_dump() for m in c.messages)
+            reply = await complete(cfg,messages,metrics,transport)
+        return with_mood({"reply":reply},ctx)
+    return api
