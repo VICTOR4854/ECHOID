@@ -1,19 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta charset="utf-8">
+<meta name="description" content="ECHOID is a personal AI assistant with a sarcastic personality and a mood you can see.">
 
 <link rel="apple-touch-icon" href="/echoid.png">
 <link rel="icon" type="image/png" href="/echoid.png">
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
-<title>ECHOID</title>
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ECHOID — Your voice ID to the E network</title>
-<link rel="preconnect" href="https://d8j0ntlcm91z4.cloudfront.net">
+<link rel="preconnect" href="https://d8j0ntlcm91z4.cloudfront.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@200;300;400&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
@@ -162,98 +161,23 @@ html.echoid-opening-active .chat-wrap{opacity:var(--echoid-chat,0)}
 }
 
 
-/* ECHOID mood glow: restrained color accents, never replaces the video. */
-[data-mood="neutral"]{--mood-color:#abb9cc;--mood-rgb:171,185,204}
-[data-mood="annoyed"]{--mood-color:#a6a8f5;--mood-rgb:166,168,245}
-[data-mood="cozy"]{--mood-color:#85e3c8;--mood-rgb:133,227,200}
-[data-mood="surprised"]{--mood-color:#7acbff;--mood-rgb:122,203,255}
-[data-mood="panic"]{--mood-color:#ffc17e;--mood-rgb:255,193,126}
-[data-mood="shy"]{--mood-color:#f8aedc;--mood-rgb:248,174,220}
-[data-mood="happy"]{--mood-color:#f2dc88;--mood-rgb:242,220,136}
-[data-mood="sad"]{--mood-color:#9aafff;--mood-rgb:154,175,255}
-[data-mood="angry"]{--mood-color:#ff8090;--mood-rgb:255,128,144}
-[data-mood="playful"]{--mood-color:#c0a4ff;--mood-rgb:192,164,255}
-
-
-/* Fixed weekday atmosphere. Per-reply emoticon accents remain independent. */
-[data-mood="blues"]{--mood-color:#819ad2;--mood-rgb:129,154,210}
-[data-mood="settling"]{--mood-color:#9bb2bc;--mood-rgb:155,178,188}
-[data-mood="momentum"]{--mood-color:#75d0e8;--mood-rgb:117,208,232}
-[data-mood="drive"]{--mood-color:#b1a6ff;--mood-rgb:177,166,255}
-[data-mood="relief"]{--mood-color:#f2c87f;--mood-rgb:242,200,127}
-[data-mood="freedom"]{--mood-color:#83e0ba;--mood-rgb:131,224,186}
-[data-mood="reset"]{--mood-color:#d3d9eb;--mood-rgb:211,217,235}
-
-.mood-glow{
-  display:flex;align-items:center;gap:10px;
-  margin-top:13px;min-height:16px;
-  font-family:var(--font-mono);font-weight:400;font-size:10px;
-  letter-spacing:.16em;text-transform:uppercase;
-  color:var(--mood-color);transition:color .65s var(--ease-premium);
-}
-
-/* Living emoticon inherits the weekday color. */
-#soul{position:relative;display:inline-flex;justify-content:center;align-items:center;
- width:76px;height:38px;flex:none;font:400 29px/1 var(--font-mono);
- text-transform:none;letter-spacing:0;user-select:none;touch-action:manipulation;
- text-shadow:0 0 13px rgba(var(--mood-rgb),.42);animation:drift 5s ease-in-out infinite}
-#soul span{display:inline-block;transition:transform .18s,opacity .3s}
-#soul .eye{transform-origin:50% 54%}
-#soul[data-state="typing"] .eye{transform:scale(1.1,1.18)}
-#soul[data-state="thinking"] .mouth{animation:murmur .55s ease-in-out infinite alternate}
-#soul[data-state="sleep"]{animation-duration:8s}
-#soul .sleep-note{position:absolute;right:0;top:0;font-size:10px;opacity:0}
-#soul[data-state="sleep"] .sleep-note{opacity:.85;animation:dream 3s ease-in-out infinite}
-#soul.blink .eye{transform:scaleY(.07);transition-duration:.085s}
-@keyframes dream{50%{transform:translateY(-3px);opacity:.35}}
-@keyframes drift{50%{transform:translateY(-2px)}}
-@keyframes murmur{from{transform:scaleY(.65)}to{transform:translateY(2px) scaleY(1.1)}}
-@keyframes awaken{from{transform:scaleY(.06)}to{transform:scaleY(1)}}
-html.echoid-opening-active #soul .eye{animation:awaken .7s 3.25s backwards}
-@media(prefers-reduced-motion:reduce){#soul,#soul span{animation:none!important;transition:none!important}}
-#log .fresh{position:relative;overflow:hidden;flex-shrink:0}
-#log .fresh:after,.composer:after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(105deg,transparent 30%,rgba(var(--mood-rgb),.14),transparent 70%);
-  animation:echo-sweep .95s ease-out both}
-@keyframes echo-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-.composer{position:relative;overflow:hidden;width:100%}
-.composer:after{top:auto;height:2px;animation:none;opacity:0;background:linear-gradient(90deg,transparent,var(--mood-color),transparent)}
-.composer:focus-within:after{animation:echo-sweep .9s ease-out;opacity:1;transform:translateX(100%)}
-#box:focus{border-color:var(--mood-color);outline-offset:-2px}
-#send{transition:background .35s,color .35s,box-shadow .35s,opacity .25s}
-#send:hover:not(:disabled),#send:focus-visible{background:rgba(var(--mood-rgb),.16);box-shadow:inset 0 0 0 1px rgba(var(--mood-rgb),.38)}
-.hero__body{align-items:safe center}
-.panel h1.returning{font-size:clamp(34px,4.55vw,80px);overflow-wrap:anywhere;max-width:100%}
-@media(max-width:720px){.panel h1.returning{font-size:clamp(30px,10vw,58px)}}
-@media(prefers-reduced-motion:reduce){#log .fresh:after,.composer:focus-within:after{animation:none!important}
-#log .fresh:after,.composer:after{display:none}}
-#log p[data-mood]{
-  border-left:2px solid var(--mood-color);
-  background:linear-gradient(90deg,rgba(var(--mood-rgb),.105),rgba(255,255,255,.045) 70%);
-  transition:border-color .65s var(--ease-premium),background .65s var(--ease-premium);
-}
-html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
-@media(prefers-reduced-motion:reduce){
-  html.echoid-opening-active .mood-glow{opacity:1}
-}
-
-
-/* Each reply carries a small, interactive snapshot of the core. */
-#soul,.reply-face{border:0;background:none;padding:0;cursor:pointer;color:var(--mood-color)}
-#soul:focus-visible,.reply-face:focus-visible{outline:1px solid currentColor;outline-offset:2px}
-.reply-face{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
-  min-width:46px;min-height:32px;margin:-4px 0 -4px 5px;touch-action:manipulation;
-  font:500 17px/1 var(--font-mono);text-shadow:0 0 10px rgba(var(--mood-rgb),.56);
-  transition:transform .2s ease, text-shadow .2s ease}
-.reply-face span{display:inline-block}
-.reply-face .eye{animation:reply-blink 6.4s var(--offset) infinite}
-@keyframes reply-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
-.reply-face[data-react="hover"]{transform:translateY(-2px) scale(1.1)}
-.reply-face[data-react="tap"],#soul[data-state="tap"]{animation:face-pop .42s ease-out}
-@keyframes face-pop{35%{transform:translateY(-3px) scale(1.16) rotate(-5deg)}70%{transform:scale(.96)}}
-@media(prefers-reduced-motion:reduce){
- .reply-face,.reply-face .eye,#soul[data-state="tap"]{transition:none!important;animation:none!important;transform:none!important}
-}
+/* ECHOID additions: mood glow, tools, info sections */
+:root{--mood:255,255,255}
+.mood{font-family:var(--font-mono);color:rgb(var(--mood));transition:color .8s ease,text-shadow .8s ease;text-shadow:0 0 14px rgba(var(--mood),.55);white-space:nowrap}
+.mood::before{content:"";display:inline-block;width:7px;height:7px;margin:0 8px 1px 10px;border-radius:50%;background:rgb(var(--mood));box-shadow:0 0 10px rgb(var(--mood));animation:pulse 2.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+#log p.bot{border-left-color:rgba(var(--mood),.9);box-shadow:-8px 0 20px -14px rgb(var(--mood))}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mini{background:var(--fill-ghost);color:var(--text-dim);border:1px solid var(--line);border-radius:0;padding:9px 14px;font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:background .25s,color .25s}
+.mini:hover,.mini[aria-pressed=true]{background:var(--fill-solid);color:#fff}
+.mini[hidden]{display:none}
+select.mini{appearance:none;-webkit-appearance:none}
+select.mini option{background:#000;color:#fff}
+.info{padding:clamp(48px,7vw,110px) var(--gutter);display:grid;gap:clamp(36px,4vw,64px);max-width:1100px}
+.info h2{font-family:var(--font-mono);font-weight:400;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-dimmer);margin-bottom:14px}
+.info p{font-weight:300;line-height:1.7;color:var(--text-dim);max-width:62ch}
+.info a{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.info section{scroll-margin-top:24px}
 </style>
 
 <script>
@@ -297,26 +221,33 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
   </div>
   <main class="hero__body">
     <div class="panel">
-      <h1 id="greeting">Hi HUMAN</h1>
-      <p class="tag">Your AI assistant.</p>
-      <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
-        <button type="button" id="soul" aria-label="React with ECHOID"><span class="eye">-</span><span class="mouth">w</span><span class="eye">-</span><span class="sleep-note">zzZ</span></button>
-        <span id="mood-label">Daily mood</span>
-      </div>
+      <h1>Hi HUMAN</h1>
+      <p class="tag">Your AI assistant.<span id="mood" class="mood" aria-live="polite">idle</span></p>
 
-      <div class="chat-wrap" id="chat-wrap">
-        <div id="log" role="log" aria-label="Conversation"></div>
+      <div class="chat-wrap" id="join">
+        <div id="log" role="log" aria-live="polite" aria-label="Conversation"></div>
         <label class="sr" for="box">Message</label>
-        <div class="composer"><input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off"></div>
+        <input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off">
         <button id="send" class="btn btn--solid" type="button">Send</button>
-<button id="clear" class="btn btn--solid" type="button">
-    Clear Chat
-</button>
+<button id="clear" class="btn btn--solid" type="button">Clear Chat</button>
+        <div class="tools">
+          <button id="mic" class="mini" type="button" aria-pressed="false">Voice</button>
+          <select id="lang" class="mini" aria-label="Voice language"><option value="en-US">EN</option><option value="zh-CN">中文</option><option value="ms-MY">BM</option></select>
+          <button id="export" class="mini" type="button">Export</button>
+        </div>
       </div>
 
     </div>
   </main>
   </section>
+
+<div class="info">
+  <section id="story"><h2>Story</h2><p>ECHOID started as a personal AI assistant built by Victor to learn how real AI apps fit together: a web front end, a Python API, a hosted language model and a live deployment.</p></section>
+  <section id="platforms"><h2>Platforms</h2><p>ECHOID runs in your browser today. The backend is a FastAPI service on Render, and replies are generated through the Groq API.</p></section>
+  <section id="identity"><h2>Identity</h2><p>Sarcastic, chaotic, occasionally rude to its creator. Every reply carries a mood, and the glowing indicator under the greeting shows how ECHOID currently feels.</p></section>
+  <section id="contact"><h2>Contact</h2><p>Source code and issues: <a href="https://github.com/VICTOR4854/ECHOID" rel="noopener noreferrer" target="_blank">github.com/VICTOR4854/ECHOID</a></p></section>
+</div>
+<footer class="legal">Chat history is stored only in your browser. Messages are sent to the server and to Groq to generate replies. Use Clear Chat to erase local history. Voice input uses your browser's speech service.</footer>
 
 <!-- Mobile Navigation Script -->
 <script>
@@ -334,330 +265,175 @@ window.addEventListener('resize',function(){if(innerWidth>=901&&m.classList.cont
 
 <!-- Backend Chat Integration -->
 <script>
-const messages = JSON.parse(
-    localStorage.getItem("echoid_history") || "[]"
-);
+(function () {
+  'use strict';
+  const KEY = 'echoid_history', KEEP = 40;
+  const MOOD_RGB = {idle:'255,255,255',panic:'255,170,90',dramatic:'150,130,255',determined:'255,120,100',
+    proud:'255,205,100',sleepy:'130,150,200',mischief:'190,120,255',confident:'90,200,255',amused:'120,230,170',
+    indifferent:'170,170,170',judging:'255,180,80',suspicious:'200,200,120',surprise:'255,230,120',warm:'255,150,180',
+    curious:'120,210,255',shy:'255,160,200',cozy:'255,190,130',calm:'120,200,220',speechless:'170,180,190',
+    annoyed:'255,110,110',sad:'100,140,255'};
 
-const log = document.getElementById('log');
-const box = document.getElementById('box');
-const send = document.getElementById('send');
+  const log = document.getElementById('log'), box = document.getElementById('box'),
+        send = document.getElementById('send'), moodEl = document.getElementById('mood'),
+        mic = document.getElementById('mic'), lang = document.getElementById('lang');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Server-provided mood metadata. Never infer mood from the user's messages.
-const moodIndicator = document.getElementById('mood-glow');
-const moodLabel = document.getElementById('mood-label');
-const knownMoods = new Set([
-  'neutral', 'annoyed', 'cozy', 'surprised', 'panic', 'shy',
-  'happy', 'sad', 'angry', 'playful'
-]);
-function normalizeMood(value) {
-  return knownMoods.has(value) ? value : 'neutral';
-}
-// The header follows Malaysia time, independently of the latest reply.
-const weekdayMoods = Object.freeze({
-  Monday:'Blues', Tuesday:'Settling', Wednesday:'Momentum',
-  Thursday:'Drive', Friday:'Relief', Saturday:'Freedom', Sunday:'Reset'
-});
-const weekdayFormatter = new Intl.DateTimeFormat('en-US', {
-  weekday:'long', timeZone:'Asia/Kuala_Lumpur'
-});
-const hourFormat = new Intl.DateTimeFormat('en-GB', {
-  timeZone:'Asia/Kuala_Lumpur', hour:'2-digit', hourCycle:'h23'
-});
-// Temporary reactions never overwrite the clock-based expression.
-const face=document.getElementById('soul');
-const still=window.matchMedia('(prefers-reduced-motion: reduce)');
-const dayFaces={Monday:'-_-',Tuesday:'-w-',Wednesday:'owo',Thursday:'¬‿¬',
-  Friday:'^_^',Saturday:'UwU',Sunday:'=w='};
-function expression(day,h){
-  if(h<5) return '-_-';
-  if(h<9) return day==='Monday'?'-_-':'=_=';
-  if(h<12) return dayFaces[day];
-  if(h<14) return '=w=';
-  if(h<18) return ['Wednesday','Thursday'].includes(day)?'OwO':dayFaces[day];
-  if(h<22) return ['Friday','Saturday'].includes(day)?'UwU':'¬‿¬';
-  return '-w-';
-}
-let baseline='-w-', night=false, busy=false, idle=false, reaction='';
-let restTimer,reactionTimer,replyFace='';
-function drawFace(){
-  const state=busy?'thinking':reaction||((idle||night)?'sleep':'awake');
-  const text=({thinking:'owo',typing:'OwO',curious:'Owo',tap:'^‿^',reply:replyFace,sleep:'-_-'}[state]||baseline);
-  if(face.dataset.state===state && face.dataset.text===text)return;
-  face.dataset.state=state;
-  face.dataset.text=text;
-  [...text].forEach((ch,i)=>face.children[i].textContent=ch);
-}
-function wake(){
-  clearTimeout(restTimer);
-  idle=false;
-  restTimer=setTimeout(()=>{idle=true;drawFace()},60000);
-  drawFace();
-}
-function react(kind,delay){
-  if(busy)return;
-  clearTimeout(reactionTimer);
-  reaction=kind;wake();
-  reactionTimer=setTimeout(()=>{reaction='';drawFace()},delay);
-}
-box.addEventListener('input',()=>react('typing',1250));
-face.addEventListener('pointerenter',()=>react('curious',1100));
-face.addEventListener('click',()=>react('tap',1400));
-document.addEventListener('pointerdown',wake,{passive:true});
-document.addEventListener('keydown',wake);
-function planBlink(){
-  setTimeout(()=>{
-    if(!still.matches&&!document.hidden&&face.dataset.state!=='sleep'){
-      face.classList.add('blink');
-      setTimeout(()=>face.classList.remove('blink'),135);
+  // Load history defensively: corrupted or tampered storage must never break the page.
+  function load() {
+    try {
+      const a = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(a) ? a.filter(m => m && (m.role === 'user' || m.role === 'assistant') &&
+        typeof m.content === 'string').slice(-KEEP) : [];
+    } catch (e) { return []; }
+  }
+  const messages = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(messages.slice(-KEEP))); } catch (e) {} }
+
+  function setMood(name, label) {
+    const m = MOOD_RGB[name] ? name : 'idle';
+    document.documentElement.style.setProperty('--mood', MOOD_RGB[m]);
+    moodEl.textContent = label || m;
+  }
+
+  // Time awareness: timezone for the server's mood/calendar, and how long the visitor was away.
+  const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  const SEEN = 'echoid_seen';
+  let awaySec = null;
+  try {
+    const t = Number(localStorage.getItem(SEEN));
+    if (t > 0) awaySec = Math.max(0, Math.round((Date.now() - t) / 1000));
+  } catch (e) {}
+  const touch = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch (e) {} };
+  addEventListener('pagehide', touch);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) touch(); });
+  touch();
+
+  // textContent only (never innerHTML) keeps model output and user input XSS-safe.
+  function show(who, text, cls) {
+    const p = document.createElement('p');
+    if (cls) p.className = cls;
+    p.textContent = who + ': ' + text;
+    log.appendChild(p);
+    log.scrollTop = log.scrollHeight;
+    return p;
+  }
+
+  function typeOut(el, prefix, text) {
+    if (reduce) { el.textContent = prefix + text; return; }
+    let i = 0;
+    const step = Math.max(1, Math.ceil(text.length / 120));
+    const t = setInterval(() => {
+      i += step;
+      el.textContent = prefix + text.slice(0, i);
+      log.scrollTop = log.scrollHeight;
+      if (i >= text.length) clearInterval(t);
+    }, 16);
+  }
+
+  messages.forEach(m => show(m.role === 'user' ? 'You' : 'ECHOID', m.content, m.role === 'user' ? 'me' : 'bot'));
+
+  if (location.protocol === 'file:') show('Error', 'Open http://localhost:8000 instead of double-clicking this file.');
+
+  const FRIENDLY = {429: 'Slow down, HUMAN. Try again in a minute.', 422: 'That message was rejected.',
+    503: 'ECHOID is not configured yet.', 502: 'ECHOID is having a moment. Try again.'};
+
+  async function sendMessage() {
+    const text = box.value.trim();
+    if (!text || send.disabled) return;
+    if (text.length > 1000) { show('Error', 'Message is too long (max 1000 characters).'); return; }
+    box.value = '';
+    show('You', text, 'me');
+    messages.push({role: 'user', content: text});
+    send.disabled = true;
+    const wait = show('ECHOID', 'thinking...', 'bot');
+    const away = awaySec; awaySec = null;   // mention absence only once per visit
+    touch();
+    try {
+      const r = await fetch('/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        // Assistant messages carry the server's signature; the server drops any without a valid one.
+        body: JSON.stringify({tz: TZ, away: away, messages: messages.slice(-19).map(m =>
+          m.role === 'user' ? {role: 'user', content: m.content}
+                            : {role: 'assistant', content: m.content, sig: m.sig || ''})})
+      });
+      if (!r.ok) throw new Error(FRIENDLY[r.status] || 'Server returned ' + r.status);
+      const data = await r.json();
+      messages.push({role: 'assistant', content: data.reply, sig: data.sig});
+      setMood(data.mood);
+      replied = true;
+      typeOut(wait, 'ECHOID: ', data.reply);
+      save();
+    } catch (e) {
+      wait.textContent = 'Error: ' + e.message;
+      messages.pop();
+      if (away !== null && awaySec === null) awaySec = away;
+    } finally {
+      send.disabled = false;
+      box.focus();
     }
-    planBlink();
-  },3000+Math.random()*4000);
-}
-planBlink();
-let returning = messages.some(m=>m.role==='assistant');
-function greetingFor(day,hour) {
-  if(!returning) return 'Hi HUMAN';
-  if(hour<5 || hour>=22) return 'Still awake?';
-  if(hour<12) return 'Morning.';
-  if(day==='Friday' && hour>=17) return 'Finally Friday';
-  if(day==='Sunday' && hour>=18) return 'Winding down?';
-  return hour<18 ? 'Welcome back' : 'Good evening';
-}
-function refreshDailyMood(now = new Date()) {
-  const day = weekdayFormatter.format(now);
-  const mood = weekdayMoods[day];
-  if (!mood) return;
-  const greeting=document.getElementById('greeting');
-  const hour=Number(hourFormat.format(now));
-  baseline=expression(day,hour);
-  night=hour<5;
-  drawFace();
-  const line=greetingFor(day,hour);
-  if(greeting.textContent!==line) greeting.textContent=line;
-  greeting.classList.toggle('returning',returning);
-  document.getElementById('chat-wrap').dataset.mood=mood.toLowerCase();
-  const label = day + ' · ' + mood;
-  moodIndicator.dataset.mood = mood.toLowerCase();
-  if (moodLabel.textContent !== label) moodLabel.textContent = label;
-}
-refreshDailyMood();
-wake();
-setInterval(refreshDailyMood, 30000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { refreshDailyMood(); react("curious",900); }
-});
-// Only remove known edge expressions. Keep quoted examples, code and user text.
-const expressions = [
-  ['cozy','UwU','UwU','=w=','-w-','u_u','(˘ω˘)','(－_－) zzZ'],
-  ['surprised','OwO','OwO','O_O','o.o'],
-  ['playful','¬‿¬','(¬‿¬)','¬‿¬','(￣▽￣)',':P',';)','(⌐■_■)'],
-  ['annoyed','-_-','-_-','¬_¬','(¬_¬)','(￢_￢)','ಠ_ಠ'],
-  ['happy','^_^','^_^','(＾▽＾)','(≧▽≦)',':D','(•̀ᴗ•́)و'],
-  ['shy','>n<','>n<','>///<','>_<','(⁄ ⁄•⁄ω⁄•⁄ ⁄)'],
-  ['sad','T_T','T_T','QwQ',';_;','(╥_╥)','(╥﹏╥)'],
-  ['panic','°Д°','(；´Д｀)','(;´Д`)','(ﾟДﾟ)','(；ﾟДﾟ)','Σ(°ロ°)'],
-  ['angry','ಠ益ಠ','(｀Д´)','(╬ಠ益ಠ)','(╯°□°)╯','(ง •̀_•́)ง'],
-  ['neutral','._.','._.','¯\\_(ツ)_/¯']
-];
-const faceMap=new Map();
-for(const [tone,compact,...variants] of expressions){
-  for(const v of variants)faceMap.set(v.toLowerCase(),{tone,compact});
-}
-const tokens=[...faceMap.keys()].sort((a,b)=>b.length-a.length);
-function parseReply(text,mood,saved){
-  let body=text.trim(), tone=normalizeMood(mood), glyph='';
-  const lower=body.toLowerCase();
-  const clean=lower.replace(/[!?.,。！？]+$/u,'');
-  for(const token of tokens){
-    let start=-1, end=-1;
-    for(const line of [lower,clean]){
-      const i=line.length-token.length;
-      if(line.endsWith(token) && (i===0 || /[\s!?,。！？.]/u.test(line[i-1]))){
-        start=i;end=line.length;break;
-      }
-    }
-    if(start<0 && lower.startsWith(token) && /\s/.test(body[token.length]||'')){
-      start=0;end=token.length;
-    }
-    if(start<0)continue;
-    const original=body.slice(start,end), match=faceMap.get(token);
-    glyph=[...original].length===3?original:match.compact;
-    if(tone==='neutral')tone=match.tone;
-    body=(body.slice(0,start).trimEnd()+body.slice(end)).trim();
-    break;
-  }
-  const byTone=expressions.find(row=>row[0]===tone);
-  if(!glyph)glyph=tone!=='neutral'&&byTone?byTone[1]:baseline;
-  if(typeof saved==='string' && [...saved].length===3)glyph=saved;
-  return {body,tone,glyph};
-}
-function paintReply(p,text,mood,saved){
-  const {body,tone,glyph}=parseReply(text,mood,saved);
-  p.textContent='ECHOID: '+body;
-  p.dataset.mood=tone;
-  const button=document.createElement('button');
-  button.type='button';
-  button.className='reply-face';
-  button.setAttribute('aria-label','ECHOID '+glyph+' — tap to react');
-  button.style.setProperty('--offset',(-Math.random()*6.4)+'s');
-  for(const part of ['eye','mouth','eye']){
-    const span=document.createElement('span');
-    span.className=part;
-    button.appendChild(span);
-  }
-  let timer;
-  function pose(value,kind=''){
-    button.dataset.react=kind;
-    [...value].forEach((ch,i)=>button.children[i].textContent=ch);
-  }
-  function respond(kind){
-    clearTimeout(timer);
-    const tap=kind==='tap';
-    pose(tap?'^‿^':glyph==='Owo'?'O_O':'Owo',kind);
-    react(tap?'tap':'curious',tap?1400:950);
-    timer=setTimeout(()=>pose(glyph),tap?1400:950);
-  }
-  button.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')respond('hover')});
-  button.addEventListener('click',()=>respond('tap'));
-  pose(glyph);
-  p.appendChild(button);
-  return glyph;
-}
-function show(who, text, mood, saved) {
-  const p = document.createElement('p');
-  if(who==='ECHOID' && mood!==undefined)paintReply(p,text,mood,saved);
-  else p.textContent=who+': '+text;
-  log.appendChild(p);
-  log.scrollTop = log.scrollHeight;
-  return p;
-}
-
-// NEW: Save conversation history
-function saveHistory() {
-  localStorage.setItem(
-    "echoid_history",
-    JSON.stringify(messages)
-  );
-}
-
-// NEW: Display previous conversations
-messages.forEach(message => {
-  show(
-    message.role === 'user' ? 'You' : 'ECHOID',
-    message.content,
-    message.role === 'assistant' ? normalizeMood(message.mood) : undefined, message.face
-  );
-});
-
-if (location.protocol === 'file:') {
-  show('Error', 'Open http://localhost:8000 instead of double-clicking this file.');
-}
-
-async function sendMessage() {
-  const text = box.value.trim();
-
-  if (!text || send.disabled) return;
-
-  if (text.length > 1000) {
-    show('Error', 'Message is too long.');
-    return;
   }
 
-  box.value = '';
-
-  show('You', text);
-
-  messages.push({
-    role: 'user',
-    content: text
+  send.onclick = sendMessage;
+  // isComposing / keyCode 229: pressing Enter to confirm a Mandarin IME candidate must not send.
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) sendMessage();
   });
 
-  send.disabled = true;
-
-  const wait = show('ECHOID', 'Thinking…');
-  busy=true;
-  reaction='';
-  clearTimeout(reactionTimer);
-  drawFace();
-  log.scrollTop=log.scrollHeight;
-
-  try {
-    const r = await fetch('/chat', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-
-      // Send recent messages to the AI
-      body: JSON.stringify({
-        messages: messages.slice(-19).map(m => ({
-          role: m.role,
-          content: m.content.slice(0, 1000)
-        }))
-      })
-    });
-
-    if (!r.ok) {
-      throw new Error('Server returned ' + r.status);
-    }
-
-    const data = await r.json();
-
-    if (typeof data.reply !== 'string') throw new Error('Invalid server reply');
-    const mood = normalizeMood(data.mood);
-    refreshDailyMood();
-    replyFace=paintReply(wait,data.reply,mood);
-    busy=false;
-    react('reply',3200);
-    wait.classList.add('fresh');
-    log.scrollTop=log.scrollHeight;
-
-    messages.push({
-      role: 'assistant',
-      content: data.reply,
-      mood: wait.dataset.mood, face: replyFace
-    });
-
-    // NEW: Automatically save the conversation
-    try {
-      saveHistory();
-    } catch (error) {
-      show('Warning', 'Chat history could not be saved.');
-    }
-
-  } catch (e) {
-    wait.textContent = 'Could not get a reply. Please try again.';
-
-    messages.pop();
-
-  } finally {
-    busy=false;
-    wake();
-    send.disabled = false;
-    box.focus();
-  }
-}
-
-send.onclick = sendMessage;
-
-document.getElementById('clear').onclick = () => {
-
+  document.getElementById('clear').onclick = () => {
     if (send.disabled) return;
-
-    clearTimeout(reactionTimer);
-    reaction=''; replyFace='';
-    returning=false;
     messages.length = 0;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    log.textContent = '';
+    replied = false;
+    setMood(baseline.mood, baseline.label);
+  };
 
-    localStorage.removeItem("echoid_history");
+  document.getElementById('export').onclick = () => {
+    if (!messages.length) return;
+    const txt = messages.map(m => (m.role === 'user' ? 'You' : 'ECHOID') + ': ' + m.content).join('\n\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], {type: 'text/plain'}));
+    a.download = 'echoid-chat.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
 
-    log.innerHTML = "";
-    refreshDailyMood();
-};
+  // Voice input (Web Speech API) in English, Mandarin or Bahasa Melayu.
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { mic.hidden = true; lang.hidden = true; }
+  else {
+    let rec = null;
+    const idle = () => { rec = null; mic.setAttribute('aria-pressed', 'false'); mic.textContent = 'Voice'; };
+    mic.onclick = () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SR();
+      rec.lang = lang.value;
+      rec.interimResults = true;
+      rec.onresult = e => { box.value = Array.from(e.results).map(r => r[0].transcript).join(''); };
+      rec.onend = idle;
+      rec.onerror = idle;
+      mic.setAttribute('aria-pressed', 'true');
+      mic.textContent = 'Listening…';
+      rec.start();
+    };
+  }
 
-box.addEventListener('keydown', e => {
-  if (e.key === 'Enter') sendMessage();
-});
+  // How ECHOID feels right now (time of day, weekday, Malaysian holidays). Refreshed every 10 min.
+  let baseline = {mood: 'idle', label: ''}, replied = false;
+  async function loadVibe() {
+    try {
+      const r = await fetch('/vibe?tz=' + encodeURIComponent(TZ));
+      if (!r.ok) return;
+      baseline = await r.json();
+      if (!replied) setMood(baseline.mood, baseline.label);
+    } catch (e) {}
+  }
+  setMood('idle');
+  loadVibe();
+  setInterval(loadVibe, 600000);
+})();
 </script>
 
 <script>
