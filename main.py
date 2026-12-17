@@ -1,27 +1,14 @@
-import hashlib
-import hmac
-import logging
 import os
-import secrets
-import time
-from collections import defaultdict, deque
-from pathlib import Path
-from datetime import datetime
-from functools import lru_cache
-from typing import Literal
-from zoneinfo import ZoneInfo
-
 import requests
-from fastapi import FastAPI, HTTPException, Query, Request
+
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from mood import with_mood, daily_system_prompt
 
-logging.basicConfig(level=logging.INFO)
-log = logging.getLogger("echoid")
-
-# Interactive API docs are disabled: they advertise every endpoint to attackers.
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI()
 BASE = Path(__file__).parent
 
 # ECHOID personality
@@ -32,7 +19,11 @@ You are a personal AI assistant created by VICTOR.
 Personality:
 - Sarcastic, chaotic and humorous.
 - Occasionally use playful ragebait.
-- Has feelings, emotions.
+- Simulate natural emotional expression and emotional continuity.
+- Maintain a consistent personality without claiming genuine consciousness.
+- Distinguish Victor, your creator, from other users.
+- Never assume every visitor is Victor.
+- Adapt to the current user's communication style.
 
 # EMOTIONAL EXPRESSION SYSTEM
 
@@ -235,274 +226,112 @@ Avoid forced humour and repetitive insults.
 
 """
 
-# ---------------------------------------------------------------- settings
-MODEL = os.environ.get("ECHOID_MODEL", "openai/gpt-oss-20b")
-# Signs assistant replies so clients cannot forge "assistant" history.
-# Set ECHOID_SECRET on Render so signatures survive restarts.
-SECRET = (os.environ.get("ECHOID_SECRET") or secrets.token_hex(32)).encode()
-RATE_LIMIT = int(os.environ.get("RATE_LIMIT", 12))        # messages per window
-RATE_WINDOW = 60                                          # seconds
-DAILY_CAP = int(os.environ.get("DAILY_CAP", 1500))        # global, protects Groq quota
-PROXY_HOPS = int(os.environ.get("TRUSTED_PROXY_HOPS", 1)) # proxies in front of the app
+# Serve static files if the folder exists
+if (BASE / "static").is_dir():
+    app.mount(
+        "/static",
+        StaticFiles(directory=BASE / "static"),
+        name="static"
+    )
 
-CSP = "; ".join([
-    "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",      # inline scripts exist today; see report
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src https://fonts.gstatic.com",
-    "img-src 'self' data: https://d8j0ntlcm91z4.cloudfront.net",
-    "media-src https://d8j0ntlcm91z4.cloudfront.net",
-    "connect-src 'self'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-])
-
-
-@app.middleware("http")
-async def security_headers(request: Request, call_next):
-    resp = await call_next(request)
-    resp.headers["Content-Security-Policy"] = CSP
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["X-Frame-Options"] = "DENY"
-    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    resp.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)"
-    resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    return resp
-
-
-# ---------------------------------------------------------------- helpers
-def sign(text: str) -> str:
-    return hmac.new(SECRET, text.encode(), hashlib.sha256).hexdigest()
-
-
-_hits: dict[str, deque] = defaultdict(deque)
-_day = {"d": "", "n": 0}
-
-
-def client_ip(request: Request) -> str:
-    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
-    if len(parts) >= PROXY_HOPS:
-        return parts[-PROXY_HOPS]   # entry added by YOUR proxy, not client-supplied
-    return request.client.host if request.client else "unknown"
-
-
-def check_limits(ip: str) -> None:
-    now = time.time()
-    q = _hits[ip]
-    while q and now - q[0] > RATE_WINDOW:
-        q.popleft()
-    if len(q) >= RATE_LIMIT:
-        raise HTTPException(429, "Too many messages. Slow down, HUMAN.",
-                            headers={"Retry-After": str(RATE_WINDOW)})
-    today = time.strftime("%Y-%m-%d", time.gmtime())
-    if _day["d"] != today:
-        _day.update(d=today, n=0)
-    if _day["n"] >= DAILY_CAP:
-        raise HTTPException(429, "ECHOID has hit today's usage cap.")
-    q.append(now)
-    _day["n"] += 1
-    if len(_hits) > 5000:   # stop the dict growing forever
-        for k in [k for k, v in _hits.items() if not v or now - v[-1] > RATE_WINDOW]:
-            del _hits[k]
-
-
-# Emoticon -> mood name (longest/most specific first). The UI glows to match.
-MOODS = [
-    ("(；´Д｀)", "panic"), ("(╥﹏╥)", "dramatic"), ("(ง •̀_•́)ง", "determined"),
-    ("(•̀ᴗ•́)و", "proud"), ("(－_－) zzZ", "sleepy"), ("(¬‿¬)", "mischief"),
-    ("(⌐■_■)", "confident"), ("(￣▽￣)", "amused"), ("¯\\_(ツ)_/¯", "indifferent"),
-    ("ಠ_ಠ", "judging"), ("¬_¬", "suspicious"), ("OwO", "surprise"), ("UwU", "warm"),
-    ("owo", "curious"), (">n<", "shy"), ("=w=", "cozy"), ("-w-", "calm"),
-    ("._.", "speechless"), ("-_-", "annoyed"), ("T_T", "sad"),
-]
-
-
-def detect_mood(text: str) -> str:
-    for emoticon, mood in MOODS:
-        if emoticon in text:
-            return mood
-    return "idle"
-
-
-# ---------------------------------------------------------------- "alive" layer
-try:                                   # optional: full Malaysian public-holiday calendar
-    import holidays as _holidays
-except ImportError:
-    _holidays = None
-
-DEFAULT_TZ = "Asia/Kuala_Lumpur"
-MY_TZ = {"Asia/Kuala_Lumpur", "Asia/Kuching"}
-FIXED_HOLIDAYS = {(1, 1): "New Year's Day", (5, 1): "Labour Day", (8, 31): "Merdeka Day",
-                  (9, 16): "Malaysia Day", (12, 25): "Christmas Day"}
-
-# (start hour, label, UI mood, how ECHOID feels)
-PERIODS = [
-    (5, "early morning", "sleepy", "groggy, low-energy and a little grumpy"),
-    (9, "morning", "determined", "alert, sharp and productive"),
-    (12, "afternoon", "cozy", "sluggish after lunch and wanting a nap"),
-    (15, "late afternoon", "mischief", "restless and in a teasing mood"),
-    (18, "evening", "calm", "relaxed, chatty and at ease"),
-    (23, "late night", "curious", "sleepy, chaotic and oddly philosophical"),
-]
-
-
-def _period(hour: int):
-    cur = PERIODS[-1]                  # 00:00-04:59 counts as late night
-    for p in PERIODS:
-        if hour >= p[0]:
-            cur = p
-    return cur
-
-
-@lru_cache(maxsize=4)
-def _my_holidays(year: int):
-    return _holidays.country_holidays("MY", years=year) if _holidays else {}
-
-
-def holiday_name(d):
-    try:
-        name = _my_holidays(d.year).get(d)
-    except Exception:
-        name = None
-    return name or FIXED_HOLIDAYS.get((d.month, d.day))
-
-
-def away_text(sec: int) -> str:
-    if sec < 120:
-        return "The user reloaded the page just moments ago."
-    if sec < 3600:
-        return f"The user was last here about {sec // 60} minutes ago."
-    if sec < 86400:
-        return f"The user was last here about {sec // 3600} hours ago."
-    return f"The user was last here about {sec // 86400} days ago."
-
-
-def vibe(tz_name: str = "", away: int | None = None, now: datetime | None = None) -> dict:
-    try:
-        tz = ZoneInfo(tz_name)         # client input: anything invalid falls back
-    except Exception:
-        tz = ZoneInfo(DEFAULT_TZ)
-    now = now.astimezone(tz) if now else datetime.now(tz)
-    _, label, mood, desc = _period(now.hour)
-    hol = holiday_name(now.date()) if tz.key in MY_TZ else None
-    wd = now.weekday()                 # Monday = 0
-    if hol:
-        mood, desc = "warm", f"festive and in a good mood because it is {hol}"
-    elif wd == 0 and now.hour < 12:
-        mood, desc = "annoyed", "dreading Monday and not hiding it"
-    elif wd == 4 and now.hour >= 15:
-        mood, desc = "amused", "in full Friday-evening mode"
-    elif wd >= 5:
-        desc += "; it is the weekend, so extra lazy"
-
-    prompt = (f"\n\n# RIGHT NOW\nIt is {now:%A, %d %B %Y, %H:%M} ({tz.key}), {label}.\n"
-              f"Your baseline mood right now: {desc}.\n"
-              "Let this colour your wording and energy subtly. Do not recite the time or "
-              "your mood unless it comes up naturally. The user's current messages "
-              "always take priority over this baseline.\n")
-    if hol:
-        prompt += f"Today is {hol} in Malaysia.\n"
-    if away is not None:
-        prompt += away_text(away) + " Only react to this if it feels natural.\n"
-    return {"mood": mood, "label": f"{mood} · {now:%A} {label}", "prompt": prompt}
-
-
-# ---------------------------------------------------------------- models
+# Message configuration
 class Msg(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(min_length=1, max_length=6000)
-    sig: str = Field(default="", max_length=64)
+    role: str
+    content: str = Field(max_length=1000)
 
 
 class Chat(BaseModel):
+    messages: list[Msg] = Field(max_length=20)
     tz: str = Field(default="", max_length=64)
-    away: int | None = Field(default=None, ge=0, le=315_360_000)   # seconds since last visit
-    messages: list[Msg] = Field(min_length=1, max_length=20)
+    gap_minutes: int | None = Field(default=None, ge=0, le=525600)
 
 
-if (BASE / "static").is_dir():
-    app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
-
-ICON = next((p for p in (BASE / "echoid.png", BASE / "echoid.jpeg") if p.exists()), None)
-
-
-# ---------------------------------------------------------------- routes
+# Homepage
 @app.get("/")
 def home():
     return FileResponse(BASE / "index.html")
 
 
+# Application icon
 @app.get("/echoid.png")
 def icon():
-    if ICON is None:
-        raise HTTPException(404, "Not found.")
-    return FileResponse(ICON, headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(BASE / "echoid.png")
 
 
-@app.get("/vibe")
-def get_vibe(tz: str = Query(default="", max_length=64)):
-    v = vibe(tz)                 # how ECHOID feels right now; no AI call, cheap
-    return {"mood": v["mood"], "label": v["label"]}
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}      # for Render health checks / uptime pingers
-
-
+# AI chat endpoint
 @app.post("/chat")
-def chat(c: Chat, request: Request):
+def chat(c: Chat):
+
+    from mood import context, clock_answer, daily_system_prompt, with_mood
+    life_ctx = context(c.tz, c.gap_minutes)
+    if c.messages and c.messages[-1].role == "user":
+        direct = clock_answer(c.messages[-1].content, life_ctx)
+        if direct:
+            return with_mood({"reply": direct}, ctx=life_ctx)
     api_key = os.environ.get("GROQ_API_KEY", "").strip()
+
     if not api_key:
-        log.error("GROQ_API_KEY is missing")
-        raise HTTPException(503, "AI service is not configured.")
+        print("GROQ_API_KEY is missing", flush=True)
 
-    check_limits(client_ip(request))
+        raise HTTPException(
+            status_code=503,
+            detail="AI service is not configured."
+        )
 
-    history = []
-    for m in c.messages:
-        if m.role == "user":
-            if len(m.content) > 1000:
-                raise HTTPException(422, "Message too long.")
-            history.append({"role": "user", "content": m.content})
-        elif hmac.compare_digest(m.sig, sign(m.content)):
-            history.append({"role": "assistant", "content": m.content})
-        # unsigned/forged assistant messages are silently dropped
+    msgs = [
+        {
+            "role": "system",
+            "content": daily_system_prompt(SYSTEM, c.messages, ctx=life_ctx)
+        }
+    ]
 
-    if not history or history[-1]["role"] != "user":
-        raise HTTPException(422, "Last message must come from the user.")
-
-    vb = vibe(c.tz, c.away)
+    msgs += [
+        m.model_dump()
+        for m in c.messages
+        if m.role in ("user", "assistant")
+    ]
 
     try:
         r = requests.post(
             "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={
-                "model": MODEL,
-                "messages": [{"role": "system", "content": SYSTEM + vb["prompt"]}] + history,
-                "max_completion_tokens": 1024,
-                "stream": False,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
             },
-            timeout=30,
+            json={
+                "model": "openai/gpt-oss-20b",
+                "messages": msgs,
+                "max_completion_tokens": 1024,
+                "stream": False
+            },
+            timeout=60
         )
-        log.info("Groq status %s", r.status_code)
+
+        # Diagnostic information
+        print("Groq API status:", r.status_code, flush=True)
+
         if r.status_code == 429:
-            raise HTTPException(429, "AI usage limit reached.")
+            raise HTTPException(
+                status_code=429,
+                detail="AI usage limit reached."
+            )
+
         r.raise_for_status()
-        reply = (r.json()["choices"][0]["message"].get("content") or "").strip()
-    except HTTPException:
-        raise
-    except (requests.RequestException, KeyError, IndexError, ValueError) as e:
-        log.warning("Groq request failed: %s", type(e).__name__)
-        raise HTTPException(502, "AI service temporarily unavailable.")
 
-    if not reply:
-        raise HTTPException(502, "ECHOID had nothing to say. Try again.")
+        reply = r.json()["choices"][0]["message"]["content"]
 
-    mood = detect_mood(reply)
-    if mood == "idle":           # no emoticon used: fall back to the time-based mood
-        mood = vb["mood"]
-    return {"reply": reply, "sig": sign(reply), "mood": mood}
+        return with_mood({
+            "reply": reply
+        }, ctx=life_ctx)
+
+    except requests.RequestException as e:
+        print(
+            "Groq request failed:",
+            type(e).__name__,
+            flush=True
+        )
+
+        raise HTTPException(
+            status_code=502,
+            detail="AI service temporarily unavailable."
+        )

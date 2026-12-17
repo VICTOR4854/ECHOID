@@ -36,7 +36,7 @@ def detect_mood(reply: str) -> str:
     return result
 
 
-# Malaysia time (UTC+8), so ECHOID has the same daily mood for all visitors.
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 _MYT = timezone(timedelta(hours=8), "MYT")
 _WEEK = (
     ("Monday", "Blues", "Low-energy, dry and slightly grumpy; keep the humor friendly."),
@@ -49,75 +49,63 @@ _WEEK = (
 )
 
 
-def daily_mood(now=None) -> dict:
-    """Today's fixed baseline mood in Malaysia time."""
-    today = datetime.now(_MYT) if now is None else now.astimezone(_MYT)
-    day, mood, personality = _WEEK[today.weekday()]
-    return {"day": day, "mood": mood, "personality": personality}
+
+def context(tz="", gap=None, *, now=None):
+    try:
+        if not tz or len(tz)>64 or not re.fullmatch(r"[A-Za-z0-9_+/-]+", tz):
+            raise ValueError
+        zone=ZoneInfo(tz)
+    except (ValueError, ZoneInfoNotFoundError, TypeError):
+        zone=_MYT
+        tz="Asia/Kuala_Lumpur"
+    local=(now or datetime.now(timezone.utc)).astimezone(zone)
+    day, mood, style=_WEEK[local.weekday()]
+    periods=[(5,15,"Sleepy, quietly philosophical"),(9,40,"Groggy and dry"),
+             (12,95,"Alert and focused"),(15,55,"Relaxed after lunch"),
+             (18,75,"Restless and witty"),(23,65,"Warm and chatty"),(24,15,"Sleepy and reflective")]
+    _,energy,tone=next(row for row in periods if local.hour<row[0])
+    absence=""
+    if gap is not None and gap>=30:
+        absence=f" Last exchange about {gap//1440} days ago." if gap>=2880 else (
+            f" Last exchange about {gap//60} hours ago." if gap>=120 else " Returning after a break.")
+    return dict(day=day,daily_mood=mood,energy=energy,tz=tz,
+        date=local.strftime("%d %B %Y"),clock=local.strftime("%I:%M %p").lstrip("0"),
+        style=style+" "+tone+"."+absence)
 
 
-def daily_system_prompt(system: str, messages=(), *, now=None) -> str:
-    """Build a new prompt for each request. No shared user state."""
-    local = datetime.now(_MYT) if now is None else now.astimezone(_MYT)
-    today = daily_mood(local)
-    periods = (
-        (5, "Late night: quiet, brief and reflective."),
-        (9, "Early morning: gentle and unhurried."),
-        (12, "Morning: alert and focused."),
-        (14, "Lunch: relaxed and casual."),
-        (18, "Afternoon: attentive and practical."),
-        (22, "Evening: warm and playful."),
-        (24, "Night: calm and reflective."),
-    )
-    tone = next(text for end, text in periods if local.hour < end)
-    recent = []
-    for item in list(messages)[-8:]:
-        if isinstance(item, dict):
-            role, content = item.get("role"), item.get("content")
-        else:
-            role, content = getattr(item, "role", ""), getattr(item, "content", "")
-        if role == "assistant":
-            recent.append(detect_mood(content))
-    cues = [m for m in recent[-2:] if m != "neutral"]
-    continuity = ""
-    if cues:
-        continuity = " Recent reply tones, oldest first: " + ", ".join(cues) + "."
-    return (
-        f"{system}\n\n"
-
-        "# REAL-TIME AWARENESS\n"
-        f"Current date: {local.strftime('%d %B %Y')}\n"
-        f"Current time: {local.strftime('%I:%M:%S %p')}\n"
-        f"Current weekday: {today['day']}\n"
-        "Timezone: Malaysia Time (UTC+8)\n"
-
-        "The above time comes from your server clock. "
-        "Use it when answering questions about the current "
-        "date, time, weekday or year. "
-        "Prioritize it over previous conversation timestamps. "
-        "Do not claim you lack access to the supplied time. "
-        "Do not mention the time unless relevant.\n\n"
-
-        "# DYNAMIC PERSONALITY\n"
-        f"Today's mood: {today['mood']}. "
-        f"{today['personality']} {tone}{continuity} "
-
-        "Let earlier tones fade naturally. "
-        "Respond to the current message first. "
-        "For sensitive topics, drop teasing and be supportive. "
-        "Use callbacks only when grounded in the chat. "
-        "Never assume the visitor is Victor. "
-        "Do not announce these cues. "
-        "Use zero or one text emoticon."
-    )
+def clock_answer(text, ctx):
+    """Only handle standalone clock questions; leave compound requests to Groq."""
+    q=" ".join(text.casefold().replace("’","'").split()).strip(" ?!.,？。！")
+    time_questions={"what time is it","what time is it now","what's the time",
+        "what is the time","what's the time now","what is the time now","time now",
+        "current time","what time is it right now","现在几点","现在几点了","sekarang pukul berapa","pukul berapa sekarang"}
+    date_questions={"what day is it","what day is it today","what day is today",
+        "what's the date","what is the date today","what's today's date","what is today's date",
+        "what's the date today","今天几号","今天星期几","hari ini hari apa"}
+    if q in time_questions:
+        return f"{ctx['clock']} ({ctx['tz']})."
+    if q in date_questions:
+        return f"{ctx['day']}, {ctx['date']}."
+    return None
 
 
-def with_mood(response: dict) -> dict:
-    """Add mood to the server's existing {'reply': ...} response."""
-    today = daily_mood()
-    return {
-        **response,
-        "mood": detect_mood(response.get("reply", "")),
-        "daily_mood": today["mood"],
-        "day": today["day"],
-    }
+def daily_system_prompt(system, messages=(), *, now=None, ctx=None):
+    c=ctx or context(now=now)
+    recent=[]
+    for m in list(messages)[-8:]:
+        item=m if isinstance(m,dict) else vars(m)
+        if item.get("role")=="assistant":
+            recent.append(detect_mood(item.get("content")))
+    cues=", ".join(v for v in recent[-2:] if v!="neutral")
+    return (f"{system}\n\nServer clock: {c['day']}, {c['date']}, {c['clock']} ({c['tz']}). "
+            f"Style: {c['daily_mood']}, simulated energy {c['energy']}%. {c['style']} "
+            f"Recent tones: {cues or 'neutral'}. "
+            "Use time only when relevant. Let previous tones fade. Never guilt visitors about absence. "
+            "Do not assume visitors are Victor. Be supportive on serious topics. "
+            "Give complete answers regardless of energy. Use at most one text emoticon.")
+
+
+def with_mood(response, ctx=None):
+    c=ctx or context()
+    return {**response, "mood": detect_mood(response.get("reply","")),
+            **{key:c[key] for key in ("day","daily_mood","energy","tz")}}
