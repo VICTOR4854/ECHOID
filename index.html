@@ -579,7 +579,98 @@ function loadHistory(){
       && typeof m.content==='string' && m.content.trim()):[];
   }catch{return []}
 }
-const messages=loadHistory();
+
+
+const messages = loadHistory();
+
+let recap = messages.at(-1)?.recap ?? null;
+
+for(const m of messages){
+  delete m.recap;
+}
+
+
+function recapCommand(text){
+
+  const cmd = text.toLowerCase();
+
+  if(!/^\/recap(?:\s|$)/.test(cmd)){
+    return false;
+  }
+
+  box.value = '';
+
+
+  // Enable or disable cognitive memory
+
+  if(
+    cmd === '/recap on' ||
+    cmd === '/recap off'
+  ){
+
+    recap = cmd.endsWith('on')
+      ? (recap ?? {})
+      : null;
+
+    try {
+
+      saveHistory();
+
+    } catch {
+
+      show(
+        'Warning',
+        'Browser storage unavailable.'
+      );
+
+    }
+
+
+    show(
+
+      'Recap',
+
+      recap
+
+        ? 'On. Selected lines from this chat may be sent to Groq with future questions.'
+
+        : 'Off. Saved preferences and chat history are unchanged.'
+
+    );
+
+  } else {
+
+
+    // Display current episodic memory
+
+    const lines = Object.values(
+      recap?.notes ?? {}
+    );
+
+
+    show(
+
+      'Recap',
+
+      !recap
+
+        ? 'Off. Type /recap on to start.'
+
+        : lines.length
+
+        ? lines.join('\n')
+
+        : 'No older project, decision or next step yet.'
+
+    );
+
+  }
+
+  return true;
+
+}
+
+
 
 const log = document.getElementById('log');
 const box = document.getElementById('box');
@@ -784,7 +875,19 @@ function show(who, text, mood, saved) {
 function saveHistory() {
   localStorage.setItem(
     "echoid_history",
-    JSON.stringify(messages)
+    JSON.stringify(
+
+      messages.map((m,i) =>
+
+        recap && i===messages.length-1
+
+          ? {...m,recap}
+
+          : m
+
+      )
+
+    )
   );
 }
 
@@ -1165,6 +1268,8 @@ async function sendMessage() {
 
   if (!text || send.disabled) return;
 
+  if (recapCommand(text)) return;
+
   if (text.length > 1000) {
     show('Error', 'Message is too long.');
     return;
@@ -1212,7 +1317,11 @@ async function sendMessage() {
       body: JSON.stringify({
           memory,
           tz:localZone, gap_minutes:gapMinutes(),
-        messages: messages.slice(-19).map(m => ({
+        recap,
+
+        messages: messages.slice(
+          recap ? -17 : -19
+        ).map(m => ({
           role: m.role,
           content: m.content.slice(0, 1000)
         }))
@@ -1235,6 +1344,10 @@ async function sendMessage() {
     const data = await r.json();
 
     if (typeof data.reply !== 'string') throw new Error('Invalid server reply');
+    if(data.recap){
+      recap = data.recap;
+    }
+
     const mood = normalizeMood(data.mood);
     refreshDailyMood();
     replyFace=paintReply(wait,data.reply,mood);
@@ -1284,8 +1397,11 @@ document.getElementById('clear').onclick = () => {
     clearTimeout(reactionTimer);
     reaction=''; replyFace='';
     lastExchange=0;arrivalGap=null;
-    localStorage.removeItem('echoid_last_exchange');
+    try {
+      localStorage.removeItem('echoid_last_exchange');
+    } catch {}
     returning=false;
+    recap = null;
     messages.length = 0;
 
     try{localStorage.removeItem("echoid_history");}catch{}
