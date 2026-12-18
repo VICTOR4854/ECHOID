@@ -1446,7 +1446,114 @@ const detail = battery.querySelector('small');
 
 const restKey = 'echoid_retry_until';
 
-let sample = null;
+let sample=null;
+let checking=false;
+
+const quotaKey='echoid_quota_v1';
+
+function rememberQuota(raw,at){
+
+    if(!/^\d{1,12}\/\d{1,12}$/.test(raw||'')){
+        return;
+    }
+
+    const [left,cap]=raw.split('/').map(Number);
+
+    if(
+        !cap||
+        left>cap||
+        !Number.isFinite(at)||
+        at>Date.now()||
+        at<=0
+    )return;
+
+    if(sample&&at<=sample.at)return;
+
+    sample={
+        left,
+        cap,
+        at
+    };
+
+    try{
+
+        localStorage.setItem(
+            quotaKey,
+            JSON.stringify({raw,at})
+        );
+
+    }catch{}
+}
+
+try{
+
+    const q=JSON.parse(
+        localStorage.getItem(quotaKey)
+    );
+
+    if(q)rememberQuota(q.raw,q.at);
+
+}catch{}
+
+async function checkQuota(){
+
+    if(checking||document.hidden)return;
+
+    checking=true;
+
+    const start=Date.now();
+
+    try{
+
+        const r=await fetch('/health',{
+
+            cache:'no-store',
+
+            signal:AbortSignal.timeout(6000)
+
+        });
+
+        if(!r.ok)return;
+
+        const {
+            quota,
+            cooldown_seconds:n
+        }=await r.json();
+
+        if(quota){
+
+            rememberQuota(
+                quota.raw,
+                start-quota.age
+            );
+        }
+
+        if(n>0&&n<=999999){
+
+            restUntil=Math.max(
+                restUntil,
+                start+1000*n
+            );
+
+            try{
+
+                sessionStorage.setItem(
+                    restKey,
+                    String(restUntil)
+                );
+
+            }catch{}
+        }
+
+    }catch{
+
+    }finally{
+
+        checking=false;
+
+        renderQuota();
+    }
+}
 let tickId;
 
 
@@ -1526,48 +1633,52 @@ function renderQuota() {
 
     // STATE 3: Recent quota information available
 
-    if (sample && sample.at + 60000 > now) {
+    if(sample){
 
-      const {left,cap,at} = sample;
+      const {left,cap,at}=sample;
 
-      level = 100 * left / cap;
+      const old=now-at>=60000;
 
-      color =
-        level <= 15 ? '#ff899c' :
-        level <= 35 ? '#ffcd88' :
-        '#84edd5';
+      level=100*left/cap;
 
-      meter.textContent =
-        left.toLocaleString() + ' TPM';
+      color=old
+        ?'#adb6c6'
+        :level<=15
+          ?'#ff899c'
+          :level<=35
+            ?'#ffcd88'
+            :'#84edd5';
 
-      detail.textContent =
-        'Last reading: ' +
-        left + ' / ' + cap +
-        ' shared tokens per minute at ' +
-        new Date(at).toLocaleTimeString() +
-        '. Other limits can still apply.';
+      meter.textContent=
 
-      tickId = setTimeout(
-        renderQuota,
-        at + 60000 - now
-      );
+        (old?'Last ':'')+
+        left.toLocaleString()+
+        ' TPM';
 
-    } else {
+      detail.textContent=
 
+        'Last Groq reading: '+
+        left+' / '+cap+
+        ' tokens per minute at '+
+        new Date(at).toLocaleString()+
+        '. Not live. Other limits can apply.';
 
-      // STATE 4: Waiting for fresh information
+      if(!old){
 
-      meter.textContent = '—';
+        tickId=setTimeout(
+            renderQuota,
+            at+60000-now
+        );
+      }
 
-      detail.textContent =
-        'Waiting for a fresh quota reading from Groq.';
+    }else{
 
+      meter.textContent='Unknown';
+
+      detail.textContent=
+        'No Groq reading available yet.';
     }
-
   }
-
-
-  // Update battery appearance
 
   battery.style.setProperty(
     '--ink',
@@ -1589,88 +1700,65 @@ function renderQuota() {
 
 // Process API response
 
-function updateTokens(r) {
+function updateTokens(r){
 
-
-  // Rate limit takes priority over token readings
-
-  if (r.status === 429) {
-
-    const seconds = Number(
-      r.headers.get('Retry-After')
+    rememberQuota(
+        r.headers.get('X-Social-Tokens'),
+        Date.now()
     );
 
-    const wait =
-      seconds > 0 && seconds <= 999999
-      ? seconds
-      : 30;
+    if(r.status===429){
 
-    restUntil = Math.max(
-      restUntil,
-      Date.now() + wait * 1000
-    );
+        const n=Number(
+            r.headers.get('Retry-After')
+        );
 
-    sample = null;
+        restUntil=Math.max(
 
-    try {
+            restUntil,
 
-      sessionStorage.setItem(
-        restKey,
-        String(restUntil)
-      );
+            Date.now()+1000*(
+                n>0&&n<=999999?n:30
+            )
+        );
 
-    } catch {}
+        try{
 
-  }
+            sessionStorage.setItem(
+                restKey,
+                String(restUntil)
+            );
 
+        }catch{}
+    }
 
-  // Only accept successful quota readings
-
-  else if (r.ok && Date.now() >= restUntil) {
-
-    const raw =
-      r.headers.get('X-Social-Tokens') || '';
-
-    const [left,cap] =
-      raw.split('/').map(Number);
-
-    sample =
-      /^\d{1,12}\/\d{1,12}$/.test(raw) &&
-      cap > 0 &&
-      left <= cap
-
-      ? {
-          left,
-          cap,
-          at: Date.now()
-        }
-
-      : null;
-
-  }
-
-  renderQuota();
-
+    renderQuota();
 }
-
-
-// Correct countdown when returning to the page
-
-document.addEventListener(
-  'visibilitychange',
-  renderQuota
-);
-
-window.addEventListener(
-  'pageshow',
-  renderQuota
-);
 
 renderQuota();
 
+checkQuota();
+
+setInterval(checkQuota,10000);
+
+document.addEventListener(
+    'visibilitychange',
+    checkQuota
+);
+
+window.addEventListener(
+    'pageshow',
+    checkQuota
+);
 
 battery.addEventListener('toggle',()=>{
-  if(battery.open) react('curious',1000);
+
+    if(battery.open){
+
+        react('curious',1000);
+
+        checkQuota();
+    }
 });
 
 
@@ -2446,7 +2534,7 @@ const fixes=(()=>{
         show('You',text)
             .classList.add('mine','fixCard');
 
-        card(hit,text);
+        last=hit.q; card(hit,text);
 
         react('tap',800);
 
@@ -2471,14 +2559,97 @@ const fixes=(()=>{
         });
     }
 
-    return {
+    let last='';
 
-        handle,
-        history,
+  function correct(t){
 
-        attach:(p,q)=>
-            btn(p,'Correct',()=>teach(q))
-    };
+    const q=last;
+
+    last='';
+
+    const m=/^(?:actually[, ]+the correct answer is\s+|correction\s*:|no[, ]+it['’]s\s+|that['’]s wrong[,.: ]+|更正[:：]|pembetulan:)\s*(.+)$/i.exec(t);
+
+    if(!m)return false;
+
+    const a=m[1].trim();
+
+    if(
+        !q&&
+        !/^(correction|更正|pembetulan)/i.test(t)
+    )return false;
+
+    if(!q||skip(q)){
+
+        show(
+            'ECHOID',
+            'Ask the question again first, then correct my reply.'
+        );
+
+        return true;
+    }
+
+    last=q;
+
+    if(
+        !a||
+        a.length>500||
+        /gsk_|sk-proj-|bearer\s+\S+/i.test(q+' '+a)
+    ){
+
+        show(
+            'ECHOID',
+            'Use a short correction without credentials.'
+        );
+
+        return true;
+    }
+
+    const rows=read().filter(
+        r=>norm(r.q)!==norm(q)
+    );
+
+    if(rows.length>=50){
+
+        show(
+            'ECHOID',
+            'Correction storage is full.'
+        );
+
+        return true;
+    }
+
+    if(confirm(
+
+        'Save this correction in this browser?\n\n'+
+        q+'\n'+a
+
+    )){
+
+        write(
+
+            [{q,a},...rows],
+
+            'Got it. I saved your correction.'
+        );
+
+        box.value='';
+
+        last='';
+    }
+
+    return true;
+  }
+
+  return {
+
+    handle,
+    history,
+    correct,
+
+    target:q=>{
+        last=q;
+    }
+  };
 
 })();
 
@@ -3396,6 +3567,7 @@ async function sendMessage(bypass=false) {
   const text = box.value.trim();
 
   if (!text || send.disabled) return;
+  if(fixes.correct(text))return;
   if(vault.handle(text))return;
   if(bypass!==true && fixes.handle(text))return;
 
@@ -3507,7 +3679,7 @@ async function sendMessage(bypass=false) {
     const mood = normalizeMood(data.mood);
     refreshDailyMood();
     replyFace=paintReply(wait,data.reply,mood);
-    if(data.calls>0)fixes.attach(wait,text);
+    if(data.calls>0)fixes.target(text);
     vault.suggest(data.suggestion,text);
     busy=false;
     react('reply',3200);
@@ -3555,7 +3727,6 @@ async function sendMessage(bypass=false) {
         Date.now()+1000*data.retry_after
       );
 
-      sample=null;
 
       try{
 
@@ -3630,7 +3801,7 @@ document.getElementById('clear').onclick=()=>{
     } catch {}
     returning=false;
     recap = null;
-    messages.length = 0;
+    fixes.target(''); messages.length=0;
 
     try{localStorage.removeItem("echoid_history");}catch{}
 

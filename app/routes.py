@@ -619,6 +619,8 @@ def routes(cfg, transport):
         path = BASE / "echoid.png"
         return FileResponse(path) if path.is_file() else Response(status_code=204)
 
+    last_quota = {}
+
     @api.get("/health")
     async def health():
 
@@ -637,6 +639,12 @@ def routes(cfg, transport):
             "version":"5.0",
             "mode":mode,
             "cooldown_seconds":delay("*"),
+                "quota":({
+                    "raw":last_quota["raw"],
+                    "age":int(
+                        1000*(monotonic()-last_quota["at"])
+                    )
+                } if last_quota else None),
             "primary_hold_seconds":delay(cfg.model)
         }
 
@@ -647,11 +655,19 @@ def routes(cfg, transport):
             raise HTTPException(422,"Keep note searches separate.")
         notes = digest_chat(c)
 
-        result = await respond(
-            c,
-            request,
-            notes
-        )
+        try:
+            result = await respond(c,request,notes)
+
+        finally:
+
+            raw = request.state.metrics.get("social")
+
+            if raw:
+
+                last_quota.update(
+                    raw=raw,
+                    at=monotonic()
+                )
 
         if c.recap is not None:
 
