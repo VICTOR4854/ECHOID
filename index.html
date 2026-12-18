@@ -514,7 +514,302 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 .noteBtn:hover,.noteBtn:focus-visible{
     box-shadow:0 0 12px #85baff55
 }
+
+#echoEntry{
+    --accent:var(--mood-color,#a8c6ff);
+    width:100%;
+    min-width:0;
+}
+
+#echoEntry .composer{
+    display:flex;
+    align-items:center;
+
+    padding:6px 9px;
+    min-height:60px;
+
+    border-radius:999px;
+
+    border:1px solid #ffffff38;
+
+    background:linear-gradient(
+        115deg,
+        #20232dc9,
+        #101219e8
+    );
+
+    box-shadow:
+        inset 0 1px #ffffff0c,
+        0 8px 28px #0003;
+
+    -webkit-backdrop-filter:blur(22px);
+    backdrop-filter:blur(22px);
+
+    transition:
+        border-color .25s,
+        box-shadow .25s;
+}
+
+#echoEntry .composer:focus-within{
+
+    border-color:var(--accent);
+
+    box-shadow:
+        0 0 22px
+        rgba(var(--mood-rgb),.15);
+}
+
+#echoEntry #box{
+
+    width:0;
+    flex:1;
+    min-width:0;
+
+    padding:0 8px;
+    height:44px;
+
+    border:0;
+    outline:none;
+    box-shadow:none;
+
+    font-size:16px;
+
+    caret-color:var(--accent);
+}
+
+#echoEntry #box::placeholder{
+    color:#b0b5c1;
+}
+
+#echoEntry button{
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    background:none;
+    border:0;
+
+    cursor:pointer;
+    color:#eef1fa;
+    position:relative;
+
+    transition:
+        transform .18s,
+        background .2s,
+        color .2s;
+}
+
+#echoEntry button:focus-visible{
+
+    outline:2px solid var(--accent);
+    outline-offset:-2px;
+}
+
+#echoEntry button:active{
+    transform:scale(.94);
+}
+
+#echoEntry button:disabled{
+    opacity:.48;
+    cursor:wait;
+}
+
+#echoEntry .composer button{
+
+    flex:0 0 44px;
+    height:44px;
+    border-radius:50%;
+}
+
+#echoEntry svg{
+
+    width:21px;
+    height:21px;
+
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.65;
+
+    stroke-linecap:round;
+    stroke-linejoin:round;
+}
+
+#echoEntry #pickNotes svg{
+    width:26px;
+    height:26px;
+}
+
+#echoEntry #pickNotes[data-files]:after{
+
+    content:attr(data-files);
+
+    position:absolute;
+
+    right:0;
+    top:0;
+
+    width:16px;
+
+    border-radius:50%;
+
+    background:var(--accent);
+    color:#090c14;
+
+    font:11px/16px var(--font-mono);
+}
+
+#echoEntry #clear{
+    color:#c1c6d3;
+}
+
+#echoEntry #send{
+
+    background:var(--accent);
+    color:#0b0d14;
+
+    margin-left:4px;
+}
+
+#echoEntry #box:placeholder-shown~#send{
+    display:none;
+}
+
+#echoEntry .switches{
+
+    display:flex;
+
+    justify-content:center;
+    align-items:center;
+
+    gap:0 clamp(10px,4vw,26px);
+
+    flex-wrap:wrap;
+
+    margin-top:3px;
+}
+
+#echoEntry .switches button{
+
+    gap:8px;
+    min-height:44px;
+    padding:0 3px;
+
+    border-radius:12px;
+
+    color:#c0c5d1;
+
+    font:400 12px var(--font-display);
+
+    white-space:nowrap;
+}
+
+#echoEntry .switches i{
+
+    width:30px;
+    height:17px;
+
+    background:#434753;
+
+    border-radius:20px;
+    padding:3px;
+
+    transition:background .24s;
+}
+
+#echoEntry .switches i:after{
+
+    content:"";
+
+    display:block;
+
+    width:11px;
+    height:11px;
+
+    background:white;
+
+    border-radius:50%;
+
+    transition:
+        transform .24s var(--ease-premium);
+}
+
+#echoEntry [aria-checked=true] i{
+    background:var(--accent);
+}
+
+#echoEntry [aria-checked=true] i:after{
+
+    transform:translateX(13px);
+
+    background:#10141d;
+}
+
+#echoEntry .switches [aria-checked=true]{
+    color:white;
+}
+
+#meaningState{
+
+    text-align:center;
+
+    color:var(--accent);
+
+    font:12px var(--font-mono);
+}
+
+#meaningState:empty{
+    display:none;
+}
+
+@media(hover:hover){
+
+    #echoEntry #clear:hover{
+
+        color:#ff97a8;
+        background:#ff84971a;
+    }
+
+    #echoEntry #pickNotes:hover{
+
+        background:#ffffff14;
+        color:var(--accent);
+    }
+
+    #echoEntry #send:hover{
+        filter:brightness(1.12);
+    }
+
+    #echoEntry .switches button:hover{
+        color:white;
+    }
+}
+
+@media(max-width:380px){
+
+    #echoEntry .composer{
+
+        padding:4px;
+        min-height:54px;
+    }
+
+    #echoEntry #box{
+        padding:0 3px;
+    }
+}
+
+@media(prefers-reduced-motion:reduce){
+
+    #echoEntry *,
+    #echoEntry *:after{
+
+        transition:none!important;
+        animation:none!important;
+    }
+}
+
 </style>
+
 
 <script>
 /* Set the initial visual state before the page paints.
@@ -558,10 +853,7 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
   <main class="hero__body">
     <div class="panel">
       <h1 id="greeting">Hi HUMAN</h1>
-      <p class="tag">Your AI assistant.<button type="button" class="noteBtn" id="pickNotes">+ Notes</button>
-<button type="button" class="noteBtn" id="autoMem49">Auto memory: off</button>
-<button type="button" id="semBtn" class="noteBtn">Meaning: off</button>
-<input type="file" id="noteFiles" hidden multiple accept=".md,.txt"></p>
+      <p class="tag">Your AI assistant.</p>
       <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
         <button type="button" id="soul" aria-label="React with ECHOID"><span class="eye">-</span><span class="mouth">w</span><span class="eye">-</span><span class="sleep-note">zzZ</span></button>
         <span class="day-stack"><span id="mood-label">Daily mood</span></span>
@@ -585,11 +877,89 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
       <div class="chat-wrap" id="chat-wrap">
         <div id="log" role="log" aria-label="Conversation"></div>
         <label class="sr" for="box">Message</label>
-        <div class="composer"><input id="box" type="text" placeholder="Ask ECHOID anything..." autocomplete="off"></div>
-        <button id="send" class="btn btn--solid" type="button">Send</button>
-<button id="clear" class="btn btn--solid" type="button">
-    Clear Chat
-</button>
+        
+<div id="echoEntry">
+
+  <input type="file"
+         id="noteFiles"
+         hidden
+         multiple
+         accept=".md,.txt">
+
+  <div class="composer">
+
+    <button id="pickNotes"
+            type="button"
+            aria-label="Add notes"
+            title="Add or replace notes (.txt or .md)">
+
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3v18M3 12h18"/>
+      </svg>
+
+    </button>
+
+    <input id="box"
+           type="text"
+           placeholder="Ask ECHOID"
+           enterkeyhint="send"
+           autocomplete="off">
+
+    <button id="clear"
+            type="button"
+            title="Clear chat"
+            aria-label="Clear chat">
+
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+
+        <path d="M3 6h18M9 6V3h6v3M5.5 6l1 13a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/>
+
+      </svg>
+
+    </button>
+
+    <button id="send"
+            type="button"
+            aria-label="Send message"
+            title="Send">
+
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20V4m-7 7 7-7 7 7"/>
+      </svg>
+
+    </button>
+
+  </div>
+
+  <div class="switches">
+
+    <button type="button"
+            role="switch"
+            aria-checked="false"
+            id="autoMem49">
+
+      <i aria-hidden="true"></i>
+      Auto memory
+
+    </button>
+
+    <button type="button"
+            role="switch"
+            aria-checked="false"
+            id="semBtn"
+            title="Search notes by meaning">
+
+      <i aria-hidden="true"></i>
+      Meaning
+
+    </button>
+
+  </div>
+
+  <div id="meaningState" role="status"></div>
+
+</div>
+
       </div>
 
     </div>
@@ -1125,7 +1495,7 @@ function renderQuota() {
 
     meter.textContent = clock;
 
-    send.textContent =
+    send.title=
       'Send · AI rest ' + clock;
 
     detail.textContent =
@@ -1151,7 +1521,7 @@ function renderQuota() {
 
     }
 
-    send.textContent = 'Send';
+    send.title= 'Send';
 
 
     // STATE 3: Recent quota information available
@@ -1317,7 +1687,8 @@ function noteLine(label,text){
 
 function dropNotes(){ stopSem();
     pages=[];
-    pick.textContent='+ Notes';
+    delete pick.dataset.files;
+    pick.setAttribute('aria-label','Add notes');
 
     log.querySelectorAll('.noteLine')
         .forEach(p=>p.remove());
@@ -1388,7 +1759,11 @@ files.onchange=async()=>{
         dropNotes();
         pages=next;
 
-        pick.textContent=list.length+' loaded';
+        pick.dataset.files=list.length;
+    pick.setAttribute(
+        'aria-label',
+        'Replace notes, '+list.length+' loaded'
+    );
 
         noteLine(
             'Notes',
@@ -1490,6 +1865,26 @@ let ready=false;
 let pending='';
 let timer;
 
+function meaningUI(state){
+
+    const progress=
+        !state.startsWith('Meaning:');
+
+    sem.setAttribute(
+        'aria-checked',
+        String(state!=='Meaning: off')
+    );
+
+    sem.setAttribute(
+        'aria-busy',
+        String(progress)
+    );
+
+    document.getElementById(
+        'meaningState'
+    ).textContent=progress?state:'';
+}
+
 function stopSem(){
 
     clearTimeout(timer);
@@ -1500,7 +1895,7 @@ function stopSem(){
     pending='';
     ready=false;
 
-    sem.textContent='Meaning: off';
+    meaningUI('Meaning: off');
 }
 
 function failSem(){
@@ -1563,7 +1958,7 @@ sem.onclick=()=>{
 
         const w=engine;
 
-        sem.textContent='Loading...';
+        meaningUI('Loading...');
 
         timer=setTimeout(failSem,180000);
 
@@ -1579,8 +1974,7 @@ sem.onclick=()=>{
 
             if(data.count){
 
-                sem.textContent=
-                    'Indexing '+data.count+'/'+pages.length;
+                meaningUI('Indexing '+data.count+'/'+pages.length);
 
                 return;
             }
@@ -1589,7 +1983,7 @@ sem.onclick=()=>{
 
             ready=true;
 
-            sem.textContent='Meaning: on';
+            meaningUI('Meaning: on');
 
             if(data.scores&&pending){
 
@@ -1625,7 +2019,7 @@ function findNotes(q){
 
     pending=q;
 
-    sem.textContent='Searching...';
+    meaningUI('Searching...');
 
     timer=setTimeout(failSem,12000);
 
@@ -2366,13 +2760,7 @@ const vault=(()=>{
 
     }catch{}
 
-    toggle.textContent=
-      'Auto memory: '+(on?'on':'off');
-
-    toggle.setAttribute(
-      'aria-pressed',
-      String(on)
-    );
+    toggle.setAttribute('aria-checked',String(on));
 
     return on;
   }
@@ -3221,9 +3609,18 @@ async function sendMessage(bypass=false) {
 
 send.onclick = sendMessage;
 
-document.getElementById('clear').onclick = () => {
+document.getElementById('clear').onclick=()=>{
 
-    if (send.disabled) return;
+    if(send.disabled)return;
+
+    if(
+        (log.childElementCount||pages.length)&&
+
+        !confirm(
+            'Clear chat and unload notes? Saved memories and corrections will stay.'
+        )
+
+    )return;
 
     clearTimeout(reactionTimer);
     reaction=''; replyFace='';
