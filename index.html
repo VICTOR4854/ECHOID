@@ -810,17 +810,13 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 
 
 #echoEntry [hidden]{display:none!important}
-#mediaMenu,#mediaTray,#mediaAuth{background:#10131df5;color:#e3eafa;border:1px solid #b4c9ff40;border-radius:20px;box-shadow:0 6px 30px #0005}
+#mediaMenu,#mediaTray{background:#10131df5;color:#e3eafa;border:1px solid #b4c9ff40;border-radius:20px;box-shadow:0 6px 30px #0005}
 #mediaMenu,#mediaTray{display:flex;align-items:center;gap:4px;padding:5px;margin-bottom:8px;font:14px system-ui}
 #mediaMenu{flex-wrap:wrap}
-#echoEntry :is(#mediaMenu,#mediaTray,#mediaAuth) button{font:inherit;color:inherit;min-height:40px;border-radius:18px;padding:0 12px}
-#echoEntry :is(#mediaMenu,#mediaTray,#mediaAuth) button:hover,#echoEntry #mediaAuth button[value=ok]{background:#ffffff15;color:var(--accent)}
+#echoEntry :is(#mediaMenu,#mediaTray) button{font:inherit;color:inherit;min-height:40px;border-radius:18px;padding:0 12px}
+#echoEntry :is(#mediaMenu,#mediaTray) button:hover{background:#ffffff15;color:var(--accent)}
 #miniPhoto{width:48px;height:48px;object-fit:cover;border-radius:14px}
 #mediaLabel{flex:1;padding-left:8px}
-#mediaAuth{padding:22px;margin:auto;font:15px system-ui;width:min(350px,90vw)}
-#mediaAuth::backdrop{background:#000a}
-#mediaAuth form{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
-#mediaAuth #mediaPass{width:100%;font:16px system-ui;color:white;background:#0004;border:1px solid #ffffff44;padding:10px}
 #log .mediaPic{display:block;max-width:100%;max-height:175px;border-radius:12px;margin:8px 0}
 #log .mediaSave{color:var(--mood-color,#bfceff);font:14px system-ui}
 </style>
@@ -908,14 +904,7 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
     <span id="mediaLabel" role="status"></span>
     <button type="button" id="mCancel" aria-label="Cancel image mode">×</button>
   </div>
-  <dialog id="mediaAuth">
-    <form method="dialog">
-      <label for="mediaPass">Private image tools</label>
-      <input id="mediaPass" type="password" autocomplete="off" maxlength="128" placeholder="Media password, not API key">
-      <button value="cancel" type="button" id="mClose">Cancel</button>
-      <button value="ok">Unlock &amp; send</button>
-    </form>
-  </dialog>
+
 
 
   <input type="file"
@@ -1837,8 +1826,8 @@ function terms(s){
 
 const med=id=>document.getElementById(id);
 const tray=med('mediaTray'), menu=med('mediaMenu'), mini=med('miniPhoto');
-const auth=med('mediaAuth'), pass=med('mediaPass'), imageLinks=[];
-let mediaMode='', photo64='', mediaPassword='';
+const imageLinks=[];
+let mediaMode='', photo64='';
 const initialHint=box.placeholder;
 function openTools(on){
   menu.hidden=!on;
@@ -1872,7 +1861,6 @@ pick.onclick=()=>openTools(menu.hidden);
 med('mCancel').onclick=resetMedia;
 med('mNotes').onclick=()=>{resetMedia();files.click()};
 med('mCreate').onclick=()=>chooseMedia('');
-med('mClose').onclick=()=>auth.close('cancel');
 for(const [btn,id] of [['mPhoto','photoInput'],['mCamera','cameraInput']]){
   const input=med(id);
   med(btn).onclick=()=>{openTools(false);input.click()};
@@ -1909,22 +1897,10 @@ function addPic(row,src,alt){
   img.src=src;row.appendChild(img);
 }
 async function sendMedia(text){
-  if(!window.isSecureContext)return show('ECHOID','Open with HTTPS or localhost for private images.');
+  if(!window.isSecureContext)return show('ECHOID','Open with HTTPS or localhost for image tools.');
   const vision=mediaMode==='vision';
   if(!vision&&!text)return box.focus();
-  if(!mediaPassword){
-    auth.returnValue='';pass.value='';
-    const ok=await new Promise(resolve=>{
-      auth.onclose=()=>resolve(auth.returnValue==='ok');
-      auth.showModal();pass.focus();
-    });
-    const value=pass.value.trim();pass.value='';
-    if(!ok)return;
-    if(!/^[!-~]{16,128}$/.test(value)||/^(gsk_|sk-)/.test(value))
-      return show('ECHOID','Use your private media password, not an API key.');
-    mediaPassword=value;
-  }
-  if(!vision&&!confirm('Generate one image using your paid OpenAI API account?'))return;
+  if(!vision&&!confirm('Generate one image using the paid ECHOID API budget?'))return;
   const prompt=text||'Describe this image.';
   const payload={mode:mediaMode,prompt};
   if(vision)payload.photo=photo64.split(',')[1];
@@ -1938,9 +1914,8 @@ async function sendMedia(text){
   for(let i=0;i<3;i++)row.appendChild(document.createElement('i'));
   try{
     const r=await fetch('/media',{method:'POST',redirect:'error',headers:{
-        'Content-Type':'application/json','X-Media-Key':mediaPassword},body:JSON.stringify(payload)});
+        'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!r.ok){
-      if(r.status===403)mediaPassword='';
       const error=await r.json().catch(()=>({}));
       row.textContent=error.detail||'Image request failed ('+r.status+').';return;
     }
@@ -3975,7 +3950,7 @@ document.getElementById('clear').onclick=()=>{
 
     try{localStorage.removeItem("echoid_history");}catch{}
 
-    resetMedia();mediaPassword='';
+    resetMedia();
     for(const url of imageLinks.splice(0))URL.revokeObjectURL(url);
     dropNotes();log.innerHTML="";
 

@@ -1208,14 +1208,9 @@ def routes(cfg, transport):
 
     @api.post("/media")
     async def media(request: Request):
-        secret = os.getenv("ECHOID_MEDIA_KEY","").strip()
-        if not re.fullmatch(r"[!-~]{16,128}",secret):
-            raise HTTPException(503,"Owner must configure ECHOID_MEDIA_KEY.")
         peer = request.client.host if request.client else "unknown"
         if media_rate.check(peer):
             raise HTTPException(429,"Too many attempts. Wait one minute.")
-        if not secrets.compare_digest(request.headers.get("x-media-key","").encode(),secret.encode()):
-            raise HTTPException(403,"Incorrect media password.")
         if request.headers.get("content-type","").split(";")[0].strip()!="application/json":
             raise HTTPException(415,"Expected JSON.")
         if media_lock.locked():
