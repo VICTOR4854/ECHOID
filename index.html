@@ -499,6 +499,21 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 
 }
 
+.noteBtn{
+    font:inherit;
+    font-size:12px;
+    letter-spacing:.06em;
+    cursor:pointer;
+    color:var(--mood-color,#a9e3ff);
+    background:#101420;
+    border:1px solid #7889ab75;
+    padding:6px 10px;
+    margin-left:8px;
+    transition:box-shadow .2s
+}
+.noteBtn:hover,.noteBtn:focus-visible{
+    box-shadow:0 0 12px #85baff55
+}
 </style>
 
 <script>
@@ -543,7 +558,8 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
   <main class="hero__body">
     <div class="panel">
       <h1 id="greeting">Hi HUMAN</h1>
-      <p class="tag">Your AI assistant.</p>
+      <p class="tag">Your AI assistant.<button type="button" class="noteBtn" id="pickNotes">+ Notes</button>
+<input type="file" id="noteFiles" hidden multiple accept=".md,.txt"></p>
       <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
         <button type="button" id="soul" aria-label="React with ECHOID"><span class="eye">-</span><span class="mouth">w</span><span class="eye">-</span><span class="sleep-note">zzZ</span></button>
         <span class="day-stack"><span id="mood-label">Daily mood</span></span>
@@ -1285,10 +1301,248 @@ battery.addEventListener('toggle',()=>{
   if(battery.open) react('curious',1000);
 });
 
+
+const pick=document.getElementById('pickNotes');
+const files=document.getElementById('noteFiles');
+
+let pages=[];
+
+function noteLine(label,text){
+    const p=show(label,text);
+    p.classList.add('noteLine');
+    return p;
+}
+
+function dropNotes(){
+    pages=[];
+    pick.textContent='+ Notes';
+
+    log.querySelectorAll('.noteLine')
+        .forEach(p=>p.remove());
+}
+
+function terms(s){
+    const stop='a an and are as at be by can do does for from how i in is it me my of on or please tell that the this to use what when where which why with notes explain apa apakah itu yang di dan saya'.split(' ');
+
+    const words=s.normalize('NFKC')
+        .toLowerCase()
+        .match(/[\p{Script=Han}]+|[\p{Script=Latin}\d]+/gu)||[];
+
+    return new Set(words.flatMap(w=>
+        /^\p{Script=Han}/u.test(w)
+        ? [...w].slice(1).map((v,i)=>w[i]+v)
+        : stop.includes(w)?[]:[w]
+    ));
+}
+
+pick.onclick=()=>files.click();
+
+files.onchange=async()=>{
+
+    const list=[...files.files];
+    files.value='';
+
+    if(!list.length||send.disabled)return;
+
+    send.disabled=pick.disabled=true;
+
+    try{
+        if(list.length>5)throw Error();
+
+        const next=[];
+
+        for(const f of list){
+
+            if(!/\.(txt|md)$/i.test(f.name)
+                ||f.size>200000)throw Error();
+
+            const s=new TextDecoder(
+                'utf-8',{fatal:true}
+            ).decode(await f.arrayBuffer());
+
+            if(s.includes('\0'))throw Error();
+
+            let n=0;
+
+            for(const para of s.replace(/\r\n?/g,'\n')
+                .split(/\n[ \t]*\n/)){
+
+                for(const body of
+                    para.trim().match(/[\s\S]{1,900}/gu)||[]){
+
+                    if(next.length>=2000)throw Error();
+
+                    next.push({
+                        src:f.name+' / passage '+(++n),
+                        body,
+                        keys:terms(body)
+                    });
+                }
+            }
+        }
+
+        if(!next.length)throw Error();
+
+        dropNotes();
+        pages=next;
+
+        pick.textContent=list.length+' loaded';
+
+        noteLine(
+            'Notes',
+            'This tab only. Try /find ORBIT or /notes clear.'
+        );
+
+        if(!box.value)box.value='/find ';
+        box.focus();
+
+    }catch{
+        noteLine(
+            'Notes',
+            'Choose 1-5 UTF-8 .txt or .md files, max 200 KB each and 2000 passages total.'
+        );
+    }finally{
+        send.disabled=pick.disabled=false;
+    }
+};
+
+function findNotes(q){
+
+    const words=[...terms(q)];
+
+    if(!words.length){
+        return noteLine('Notes','Try a specific keyword.');
+    }
+
+    const hits=pages.map(p=>({
+        ...p,
+        score:words.filter(w=>p.keys.has(w)).length
+    }))
+    .filter(p=>p.score>=Math.max(1,Math.ceil(words.length/2)))
+    .sort((a,b)=>b.score-a.score)
+    .slice(0,3);
+
+    if(!hits.length){
+        return noteLine(
+            'Notes',
+            pages.length
+            ?'No close match. Try a keyword.'
+            :'Choose + Notes first.'
+        );
+    }
+
+    noteLine('You',q);
+
+    hits.forEach((p,i)=>
+        noteLine('['+(i+1)+'] '+p.src,p.body)
+    );
+
+    const line=noteLine(
+        'Share',
+        'Send this question and the matched text above via ECHOID? '
+    );
+
+    const btn=document.createElement('button');
+
+    btn.className='noteBtn';
+    btn.type='button';
+    btn.textContent='Ask Groq';
+
+    line.appendChild(btn);
+
+    btn.onclick=async()=>{
+
+        if(send.disabled)return;
+
+        if(restUntil>Date.now()){
+            return noteLine(
+                'Notes',
+                'Wait for Social Tokens. Local search still works.'
+            );
+        }
+
+        send.disabled=pick.disabled=btn.disabled=busy=true;
+
+        drawFace();
+
+        const wait=noteLine('ECHOID','Reading notes...');
+
+        line.after(wait);
+        wait.classList.add('thinking');
+
+        try{
+            const r=await fetch('/chat',{
+                method:'POST',
+                headers:{
+                    'Content-Type':'application/json'
+                },
+                signal:AbortSignal.timeout(85000),
+                body:JSON.stringify({
+                    messages:[
+                        {role:'user',content:q}
+                    ],
+                    excerpts:hits.map(p=>p.body)
+                })
+            });
+
+            updateTokens(r);
+
+            if(!r.ok)throw Error();
+
+            const data=await r.json();
+
+            replyFace=paintReply(
+                wait,
+                data.reply,
+                normalizeMood(data.mood)
+            );
+
+            wait.classList.add('fresh');
+            btn.remove();
+
+        }catch{
+            wait.textContent=
+                'AI unavailable. Your local results are still above.';
+        }finally{
+
+            wait.classList.remove('thinking');
+
+            send.disabled=pick.disabled=btn.disabled=busy=false;
+
+            wake();
+            react('reply',2400);
+
+            wait.scrollIntoView({block:'nearest'});
+        }
+    };
+
+    log.scrollTop=log.scrollHeight;
+}
+
 async function sendMessage() {
   const text = box.value.trim();
 
   if (!text || send.disabled) return;
+
+  if(/^\/(find|notes)(\s|$)/i.test(text)){
+
+    box.value='';
+
+    if(/^\/notes clear$/i.test(text)){
+        return dropNotes();
+    }
+
+    const q=text.slice(5).trim();
+
+    if(!/^\/find\s/i.test(text)||!q||q.length>500){
+        return noteLine(
+            'Notes',
+            'Use /find keyword (max 500 characters) or /notes clear.'
+        );
+    }
+
+    return findNotes(q);
+  }
 
   if (recapCommand(text)) return;
 
@@ -1486,7 +1740,7 @@ document.getElementById('clear').onclick = () => {
 
     try{localStorage.removeItem("echoid_history");}catch{}
 
-    log.innerHTML = "";
+    dropNotes(); log.innerHTML = "";
 
     react('tap',600);
 
