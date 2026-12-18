@@ -819,6 +819,21 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 #mediaLabel{flex:1;padding-left:8px}
 #log .mediaPic{display:block;max-width:100%;max-height:175px;border-radius:12px;margin:8px 0}
 #log .mediaSave{color:var(--mood-color,#bfceff);font:14px system-ui}
+
+#mediaTray{flex-wrap:wrap}
+#mediaTray #mediaLabel{min-width:90px}
+#smartPrompt53{display:flex;align-items:center;gap:7px;font:13px system-ui;color:#e5e9f4;cursor:pointer;min-height:40px}
+#smartPrompt53 input{position:absolute;opacity:0;width:1px;height:1px}
+#smartPrompt53 i{width:30px;height:17px;border-radius:16px;background:#414550;padding:3px;box-sizing:border-box}
+#smartPrompt53 i:after{content:"";display:block;width:11px;height:11px;border-radius:50%;background:white}
+#smartPrompt53 input:checked+i{background:var(--accent,#bed8ff)}
+#smartPrompt53 input:checked+i:after{transform:translateX(13px);background:#10141d}
+#smartPrompt53 input:focus-visible+i{outline:2px solid white;outline-offset:3px}
+#promptInfo53{display:block;width:100%;padding:0 10px 7px;color:#b9c3d6;font:12px/1.4 system-ui}
+#log .promptDetail53{display:block;font:14px/1.45 system-ui;color:#dce2ef;overflow-wrap:anywhere;margin-top:9px;white-space:pre-wrap}
+#log .promptDetail53 button{background:none;color:var(--mood-color,#cbd8ff);border:0;cursor:pointer;padding:6px 0;font:inherit;text-decoration:underline}
+#log .promptDetail53 button:focus-visible{outline:1px solid currentColor}
+@media(prefers-reduced-motion:no-preference){#smartPrompt53 i:after{transition:transform .18s}}
 </style>
 
 
@@ -902,7 +917,9 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
   <div id="mediaTray" hidden>
     <img id="miniPhoto" alt="Selected photo" hidden>
     <span id="mediaLabel" role="status"></span>
+    <label id="smartPrompt53" hidden><input id="smartOn53" type="checkbox" role="switch" aria-describedby="promptInfo53" checked><i aria-hidden="true"></i>Smart prompt</label>
     <button type="button" id="mCancel" aria-label="Cancel image mode">×</button>
+    <small id="promptInfo53" hidden></small>
   </div>
 
 
@@ -1841,7 +1858,16 @@ function resetMedia(){
   box.placeholder=initialHint;
   med('echoEntry').classList.remove('hasPhoto');
 }
+const smart53=med("smartOn53");
+function describe53(){
+  med("promptInfo53").textContent=smart53.checked
+    ?"Short prompts go to Groq for visual details, then to Cloudflare."
+    :"Only your original prompt goes to Cloudflare.";
+}
+smart53.onchange=describe53;
 function chooseMedia(data){
+  med("smartPrompt53").hidden=med("promptInfo53").hidden=!!data;
+  describe53();
   resetMedia();
   mediaMode=data?'vision':'generate';
   photo64=data;
@@ -1902,6 +1928,8 @@ async function sendMedia(text){
   if(!vision&&!text)return box.focus();
   const prompt=text||'Describe this image.';
   const payload={mode:mediaMode,prompt};
+  if(!vision)payload.enhance=smart53.checked;
+  smart53.disabled=true;
   if(vision)payload.photo=photo64.split(',')[1];
   openTools(false);fixes.target('');
   send.disabled=pick.disabled=med('mCancel').disabled=busy=true;
@@ -1924,14 +1952,45 @@ async function sendMedia(text){
     }else{
       if(!r.headers.get('content-type')?.startsWith('image/png'))throw Error();
       const url=URL.createObjectURL(await r.blob());imageLinks.push(url);
-      row.textContent='ECHOID: Here you go.';
+      const mode53=r.headers.get("X-Prompt-Mode");
+      const note53={
+        enhanced:"Smart prompt applied.",
+        off:"Used your original prompt.",
+        detailed:"Kept your detailed prompt unchanged.",
+        unavailable:"Groq was unavailable. Used your original prompt.",
+        budget:"Groq budget reached. Used your original prompt.",
+        unchanged:"Used your original prompt."
+      };
+      row.textContent="ECHOID: "+(note53[mode53]||"Here you go.");
       addPic(row,url,'Generated image');
       const link=document.createElement('a');link.href=url;link.download='echoid-'+Date.now()+'.png';
       link.className='mediaSave';link.textContent='Download PNG';row.appendChild(link);
+      if(mode53==="enhanced"){
+        try{
+          const encoded=r.headers.get("X-Prompt-Details");
+          if(encoded){
+            const added=new TextDecoder().decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
+            const wrap=document.createElement("span"), toggle=document.createElement("button");
+            const details=document.createElement("span");
+            wrap.className="promptDetail53";
+            details.hidden=true;details.textContent="\n"+added;
+            toggle.type="button";toggle.textContent="Show added details";
+            toggle.setAttribute("aria-expanded","false");
+            toggle.onclick=()=>{
+              details.hidden=!details.hidden;
+              toggle.textContent=details.hidden?"Show added details":"Hide added details";
+              toggle.setAttribute("aria-expanded",String(!details.hidden));
+            };
+            wrap.append(toggle,details);row.appendChild(wrap);
+          }
+        }catch{}
+      }
     }
     box.value='';resetMedia();
   }catch{row.textContent='Image request interrupted. Please try later.'}
   finally{
+    smart53.disabled=false;
+    if(payload.enhance && typeof checkQuota==="function")checkQuota();
     row.classList.remove('thinking');
     send.disabled=pick.disabled=med('mCancel').disabled=busy=false;
     box.readOnly=false;react('tap',1200);log.scrollTop=log.scrollHeight;
