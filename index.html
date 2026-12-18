@@ -2488,6 +2488,49 @@ const vault=(()=>{
 
   function natural(t){
 
+    const about=
+      /^(?:what do you remember about|forget what i told you about) ([\p{L}]{2,18})[?.!]*$/iu.exec(t);
+
+    if(
+      about&&
+      about[1].toLowerCase()!=='me'
+    ){
+
+      box.value='';
+
+      const key=
+        'about-'+about[1].toLowerCase();
+
+      const rows=read();
+
+      const item=rows.find(
+        x=>x.key===key
+      );
+
+      if(!item){
+
+        show(
+          'ECHOID',
+          'No saved topic by that name.'
+        );
+
+      }else if(/^forget/i.test(t)){
+
+        if(confirm('Forget '+item.value+'?')){
+
+          write(
+            rows.filter(x=>x!==item)
+          );
+        }
+
+      }else{
+
+        card(item);
+      }
+
+      return true;
+    }
+
     if(t.startsWith('/')||t.length>200){
       return false;
     }
@@ -2780,7 +2823,7 @@ const vault=(()=>{
         }else if(/^\/memories clear$/i.test(t)){
 
             if(confirm(
-                'Delete all 4.9 memories? Chat and corrections are separate.'
+                'Delete all long-term memories? Chat and corrections are separate.'
             )){
 
                 write([]);
@@ -2893,7 +2936,71 @@ const vault=(()=>{
         };
     }
 
-    return {handle,offer,context};
+    function suggest(r,text){
+
+    if(
+      !r||
+      !active()||
+      !text.includes(r.value)
+    )return;
+
+    const old=read().find(
+      x=>x.key===r.key
+    );
+
+    if(old?.value===r.value)return;
+
+    const p=show(
+
+      old
+        ?'Update memory?'
+        :'Remember this?',
+
+      r.value+'\n'
+    );
+
+    p.classList.add(
+      'ltm',
+      'fresh'
+    );
+
+    p.dataset.effort=
+
+      r.kind+
+      ' / '+
+      r.key.slice(6)+
+      ' / suggestion';
+
+    button(
+
+      p,
+
+      old
+        ?'Review update'
+        :'Remember',
+
+      ()=>{
+
+        if(!active())return p.remove();
+
+        save(label(r));
+      }
+    );
+
+    button(
+      p,
+      'Dismiss',
+      ()=>p.remove()
+    );
+  }
+
+  return {
+    handle,
+    offer,
+    context,
+    active,
+    suggest
+  };
 
 })();
 
@@ -2978,6 +3085,7 @@ async function sendMessage(bypass=false) {
           tz:localZone, gap_minutes:gapMinutes(),
         recap,
 
+        suggest:vault.active(),
         long_term:personal.data,
         messages: fixes.history(personal.history).slice(
           recap ? -17 : -19
@@ -3012,6 +3120,7 @@ async function sendMessage(bypass=false) {
     refreshDailyMood();
     replyFace=paintReply(wait,data.reply,mood);
     if(data.calls>0)fixes.attach(wait,text);
+    vault.suggest(data.suggestion,text);
     busy=false;
     react('reply',3200);
     if(data.effort){
