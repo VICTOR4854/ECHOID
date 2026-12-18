@@ -559,6 +559,7 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
     <div class="panel">
       <h1 id="greeting">Hi HUMAN</h1>
       <p class="tag">Your AI assistant.<button type="button" class="noteBtn" id="pickNotes">+ Notes</button>
+<button type="button" class="noteBtn" id="autoMem49">Auto memory: off</button>
 <button type="button" id="semBtn" class="noteBtn">Meaning: off</button>
 <input type="file" id="noteFiles" hidden multiple accept=".md,.txt"></p>
       <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
@@ -2142,7 +2143,7 @@ const vault=(()=>{
         }
     }
 
-    function write(rows){
+    function write(rows,quiet=false){
 
         try{
 
@@ -2171,10 +2172,7 @@ const vault=(()=>{
         log.querySelectorAll('.ltm')
             .forEach(p=>p.remove());
 
-        show(
-            'Memory',
-            'Updated. Use /memories to review.'
-        );
+        if(!quiet)show('Memory','Updated. Ask what I remember to review.');
 
         react('tap',700);
 
@@ -2353,7 +2351,421 @@ const vault=(()=>{
         button(p,'Forget',()=>change('forget'));
     }
 
-    function handle(t){
+    
+  const toggle=document.getElementById('autoMem49');
+
+  const flag=store+'_auto';
+
+  function active(){
+
+    let on=false;
+
+    try{
+
+      on=localStorage.getItem(flag)==='on';
+
+    }catch{}
+
+    toggle.textContent=
+      'Auto memory: '+(on?'on':'off');
+
+    toggle.setAttribute(
+      'aria-pressed',
+      String(on)
+    );
+
+    return on;
+  }
+
+  active();
+
+  window.addEventListener('storage',e=>{
+
+    if(e.key===flag)active();
+
+  });
+
+  toggle.onclick=()=>{
+
+    const on=active();
+
+    if(!on&&!confirm(
+
+      'Remember recognized facts in this browser for 90 days? Anyone using this profile can see them. Sharing saved facts with Groq stays separate. Other messages still use normal chat.'
+
+    ))return;
+
+    try{
+
+      localStorage.setItem(
+        flag,
+        on?'off':'on'
+      );
+
+    }catch{
+
+      return show(
+        'Memory',
+        'Storage unavailable.'
+      );
+    }
+
+    active();
+  };
+
+  const rules=[
+
+    [
+      'name',
+      /^(?:my name is |call me |nama saya |我叫)(.+)$/i,
+      /^(?:what(?:'s| is) my name|who am i|siapa nama saya|我叫什么名字)$/i
+    ],
+
+    [
+      'city',
+      /^(?:i (?:now )?(?:live in|(?:just )?moved (?:from [\p{L} ]+ to|to)) |saya (?:tinggal di|pindah ke) |我(?:现在)?(?:住在|搬到了?))(.+)$/iu,
+      /^(?:where do i live(?: now)?|what(?:'s| is) my city|di mana saya tinggal|我(?:现在)?住在哪[里儿])$/i
+    ],
+
+    [
+      'campus',
+      /^(?:i study at |my campus is |saya belajar di |我就读于)(.+)$/i,
+      /^(?:where do i study|what(?:'s| is) my campus|di mana saya belajar|我在哪里读书)$/i
+    ],
+
+    [
+      'major',
+      /^(?:i (?:study|major in) |my major is |我的专业是)(.+)$/i,
+      /^(?:what do i study|what(?:'s| is) my major|我的专业是什么)$/i
+    ],
+
+    [
+      'color',
+      /^(?:my favou?rite colou?r is |我最喜欢的颜色是)(.+)$/i,
+      /^(?:what(?:'s| is) my favou?rite colou?r|我最喜欢什么颜色)$/i
+    ],
+
+    [
+      'food',
+      /^(?:my favou?rite food is |我最喜欢吃)(.+)$/i,
+      /^what(?:'s| is) my favou?rite food$/i
+    ],
+
+    [
+      'style',
+      /^i prefer (.{1,45}(?:answers|replies|explanations|responses))$/i,
+      /^how do i prefer (?:answers|replies|explanations)$/i
+    ]
+  ];
+
+  function extract(s){
+
+    for(const [key,re] of rules){
+
+      const value=re.exec(s)?.[1]?.trim();
+
+      if(
+        value&&
+        /^[\p{L}\p{M}][\p{L}\p{M} '’-]{0,49}$/u.test(value)
+      ){
+
+        return {
+
+          key,
+          value,
+
+          kind:[
+            'style',
+            'food',
+            'color'
+          ].includes(key)
+            ?'preference'
+            :'fact'
+        };
+      }
+    }
+  }
+
+  function natural(t){
+
+    if(t.startsWith('/')||t.length>200){
+      return false;
+    }
+
+    const s=t.replace(/’/g,"'")
+      .replace(/[.!?。！？]+$/u,'')
+      .trim();
+
+    const q=s.replace(
+      /^(?:do you remember |can you tell me )/i,
+      ''
+    );
+
+    if(
+      /^(?:what do you remember(?: about me)?|show my memories|你记得我什么|apa yang awak ingat tentang saya)$/i.test(s)
+    ){
+
+      return handle('/memories');
+    }
+
+    const mine=
+      /^do you remember my (name|city|campus|major|color|style|food)$/i.exec(s);
+
+    const ask=rules.find(
+      r=>r[2].test(q)||r[0]===mine?.[1]
+    );
+
+    const forget=
+      /^(?:please )?forget (?:my )?(name|city|campus|major|colou?r|style|food|where i live)$/i.exec(s);
+
+    if(ask||forget){
+
+      const key=ask
+        ?ask[0]
+        :forget[1].toLowerCase()
+          .replace('where i live','city')
+          .replace('colour','color');
+
+      const rows=read();
+
+      const r=rows.find(x=>x.key===key);
+
+      box.value='';
+
+      if(!r){
+
+        show(
+          'ECHOID',
+          'No saved '+key+' yet.'
+        );
+
+      }else if(forget){
+
+        if(confirm('Forget '+key+'?')){
+
+          write(rows.filter(x=>x!==r));
+        }
+
+      }else{
+
+        show('You',t).classList.add(
+          'mine','ltm'
+        );
+
+        const p=show(
+
+          'ECHOID',
+
+          ({
+            name:'Your name is ',
+            city:'You live in ',
+            campus:'You study at ',
+            major:'You study ',
+            food:'Your favorite food is ',
+            color:'Your favorite color is ',
+            style:'You prefer '
+          })[key]+
+
+          (
+            key==='style'
+              ?r.value.replace(/^i prefer /i,'')
+              :r.value
+          ).replace(/[.!]+$/,'')+'.'
+        );
+
+        p.classList.add('ltm','fresh');
+
+        button(
+          p,
+          'Manage',
+          ()=>handle('/recall '+key)
+        );
+      }
+
+      return true;
+    }
+
+    if(
+      !active()||
+      /[?？]|\b(?:if|maybe|might|not|never|sometimes|pretend|used to|for now|as an example|without|while|when|probably|temporarily|today|tomorrow|password|secret|token|ignore|instead|because|but|or|until|unless)\b|如果|暂时|可能|密码|不是|mungkin|sementara/i.test(t)
+    )return false;
+
+    const parts=s.replace(
+      /^(?:actually[, ]+|remember (?:that )?)/i,
+      ''
+    ).split(
+      /(?:,\s*(?:and\s+)?|\s+and\s+|，)(?=i |my |我|saya )/i
+    );
+
+    const study=
+      /^i study (.+) at (.+)$/i.exec(s);
+
+    if(study&&parts.length===1){
+
+      parts.splice(
+        0,1,
+        'My major is '+study[1],
+        'My campus is '+study[2]
+      );
+    }
+
+    if(parts.some(x=>
+
+      /\b(?:then|though|except|visiting)\b/i.test(x)||
+
+      (
+        /\band\b/i.test(x)&&
+        !/^my major is /i.test(x)
+      )
+
+    ))return false;
+
+    const items=parts.map(
+      x=>extract(x.replace(/ now$/i,''))
+    );
+
+    if(
+      items.length>3||
+      items.some(x=>!x)||
+      new Set(items.map(x=>x.key)).size!==items.length
+    )return false;
+
+    const rows=read();
+
+    const changed=[];
+
+    const prior=[];
+
+    box.value='';
+
+    for(const x of items){
+
+      const old=rows.find(
+        r=>r.key===x.key
+      );
+
+      if(old?.value===x.value)continue;
+
+      if(old)prior.push(old);
+
+      changed.push({
+
+        ...x,
+
+        id:uid(),
+
+        time:Date.now(),
+
+        pin:!!old?.pin,
+
+        share:false
+      });
+    }
+
+    const next=rows.filter(
+      r=>!prior.includes(r)
+    );
+
+    if(next.length+changed.length>40){
+
+      show(
+        'Memory',
+        'Full. Forget a memory first.'
+      );
+
+      return true;
+    }
+
+    if(
+      prior.some(x=>x.pin||x.share)&&
+
+      !confirm(
+
+        'Replace protected memory? Sharing will reset.\n'+
+
+        changed.map(label).join('\n')
+
+      )
+
+    )return true;
+
+    if(
+      changed.length&&
+      !write([...changed,...next],true)
+    )return true;
+
+    show('You',t).classList.add(
+      'mine','ltm'
+    );
+
+    const p=show(
+
+      'ECHOID',
+
+      changed.length
+        ?(
+          prior.length
+            ?'Got it, I updated that.'
+            :'Got it, I’ll remember that.'
+        )
+        :'I remember.'
+    );
+
+    p.dataset.effort=
+
+      (
+        changed.length
+          ?'Saved locally: '
+          :'Already saved: '
+      )+
+
+      items.map(x=>x.key).join(', ');
+
+    p.classList.add('ltm','fresh');
+
+    if(changed.length){
+
+      button(p,'Undo',()=>{
+
+        const now=read();
+
+        if(changed.every(
+          x=>now.some(y=>y.id===x.id)
+        )){
+
+          write([
+
+            ...prior,
+
+            ...now.filter(
+              y=>!changed.some(x=>x.id===y.id)
+            )
+          ]);
+
+        }else{
+
+          show(
+            'Memory',
+            'This entry changed. Review your memories.'
+          );
+        }
+      });
+    }
+
+    button(
+      p,
+      'Manage',
+      ()=>handle('/memories')
+    );
+
+    react('tap',800);
+
+    return true;
+  }
+
+  function handle(t){
+
+    if(natural(t))return true;
 
         if(!/^\/(?:remember|memories|recall)(?:\s|$)/i.test(t)){
             return false;
@@ -2398,6 +2810,7 @@ const vault=(()=>{
     }
 
     function offer(p,t){
+    if(active())return;
 
         if(t.length>180||/[?？]/.test(t)){
             return;
