@@ -2087,10 +2087,408 @@ const fixes=(()=>{
 
 })();
 
+
+const vault=(()=>{
+
+    const store='echoid_ltm49';
+
+    const life=90*86400000;
+
+    const uid=()=>crypto.getRandomValues(
+        new Uint32Array(4)
+    ).join('-');
+
+    const help=
+        '/remember fact campus = UTAR Kampar\nTypes: fact, event, preference, routine, date. Use /memories to manage.';
+
+    const label=r=>
+        r.kind+' '+r.key+' = '+r.value;
+
+    function read(){
+
+        try{
+
+            const rows=JSON.parse(
+                localStorage.getItem(store)||'[]'
+            );
+
+            const live=rows.filter(r=>
+                r&&
+                typeof r.key==='string'&&
+                typeof r.value==='string'&&
+                (
+                    r.pin===true||
+                    Date.now()-r.time<life
+                )
+            );
+
+            if(live.length!==rows.length){
+
+                try{
+
+                    localStorage.setItem(
+                        store,
+                        JSON.stringify(live)
+                    );
+
+                }catch{}
+            }
+
+            return live;
+
+        }catch{
+
+            return [];
+        }
+    }
+
+    function write(rows){
+
+        try{
+
+            if(rows.length){
+
+                localStorage.setItem(
+                    store,
+                    JSON.stringify(rows)
+                );
+
+            }else{
+
+                localStorage.removeItem(store);
+            }
+
+        }catch{
+
+            show(
+                'Memory',
+                'Storage unavailable. Change not saved.'
+            );
+
+            return false;
+        }
+
+        log.querySelectorAll('.ltm')
+            .forEach(p=>p.remove());
+
+        show(
+            'Memory',
+            'Updated. Use /memories to review.'
+        );
+
+        react('tap',700);
+
+        return true;
+    }
+
+    function save(s){
+
+        const m=/^(fact|event|preference|routine|date)\s+([\p{L}\p{N}_-]{1,24})\s*=\s*(.{1,180})$/iu.exec(s.trim());
+
+        if(!m||!m[3].trim()){
+
+            return show('Memory',help);
+        }
+
+        if(/password|api[ _-]?key|gsk_|sk-proj-|bearer\s|密码|kata laluan/i.test(s)){
+
+            return show(
+                'Memory',
+                'Do not save credentials.'
+            );
+        }
+
+        const key=m[2].toLowerCase();
+
+        const rows=read();
+
+        const old=rows.find(r=>r.key===key);
+
+        if(!old&&rows.length>=40){
+
+            return show(
+                'Memory',
+                '40 memories saved. Forget one first.'
+            );
+        }
+
+        const r={
+
+            key,
+            kind:m[1].toLowerCase(),
+            value:m[3].trim(),
+            time:Date.now(),
+            pin:old?.pin===true,
+            share:false,
+            id:uid()
+        };
+
+        if(confirm(
+
+            (
+                old
+                ?'Replace '+label(old)+'?'
+                :'Save locally in this browser?'
+            )+
+            '\n'+label(r)+
+            '\nChat sharing starts OFF. No secrets.'
+
+        )){
+
+            if(write([
+                r,
+                ...rows.filter(x=>x.key!==key)
+            ]))card(r);
+        }
+    }
+
+    function button(p,text,fn){
+
+        const el=document.createElement('button');
+
+        el.type='button';
+        el.className='noteBtn';
+        el.textContent=text;
+
+        el.onclick=()=>{
+            if(!send.disabled)fn();
+        };
+
+        p.appendChild(el);
+
+        log.scrollTop=log.scrollHeight;
+    }
+
+    function card(r){
+
+        const expiry=r.pin
+            ?'Pinned'
+            :'Expires '+new Date(
+                r.time+life
+            ).toLocaleDateString();
+
+        const p=show(
+
+            r.share?'Chat enabled':'Local only',
+
+            label(r)+'\n'+expiry+'\n'
+        );
+
+        p.classList.add('ltm','fresh');
+
+        function change(action){
+
+            const rows=read();
+
+            const x=rows.find(y=>y.id===r.id);
+
+            if(!x){
+
+                return show(
+                    'Memory',
+                    'Outdated entry. Run /memories again.'
+                );
+            }
+
+            if(action==='forget'){
+
+                if(confirm('Forget '+x.key+'?')){
+
+                    write(rows.filter(y=>y!==x));
+                }
+
+                return;
+            }
+
+            if(action==='edit'){
+
+                const v=prompt(
+                    'New value for '+x.key,
+                    x.value
+                );
+
+                if(v?.trim()){
+
+                    save(label({...x,value:v}));
+                }
+
+                return;
+            }
+
+            if(action==='share'){
+
+                if(!x.share&&!confirm(
+
+                    'Allow this memory to be sent to ECHOID and Groq for matching chats? The style key can apply to every chat.\n'+label(x)
+
+                ))return;
+
+                x.share=!x.share;
+
+            }else{
+
+                x.pin=!x.pin;
+                x.time=Date.now();
+            }
+
+            x.id=uid();
+
+            if(write(rows))card(x);
+        }
+
+        button(
+            p,
+            r.share?'Stop sharing':'Use in chat',
+            ()=>change('share')
+        );
+
+        button(
+            p,
+            r.pin?'Unpin':'Pin',
+            ()=>change('pin')
+        );
+
+        button(p,'Edit',()=>change('edit'));
+
+        button(p,'Forget',()=>change('forget'));
+    }
+
+    function handle(t){
+
+        if(!/^\/(?:remember|memories|recall)(?:\s|$)/i.test(t)){
+            return false;
+        }
+
+        box.value='';
+
+        if(/^\/remember\b/i.test(t)){
+
+            save(t.slice(9));
+
+        }else if(/^\/memories clear$/i.test(t)){
+
+            if(confirm(
+                'Delete all 4.9 memories? Chat and corrections are separate.'
+            )){
+
+                write([]);
+            }
+
+        }else{
+
+            const rows=read().filter(r=>
+
+                /^\/memories$/i.test(t)||
+                t.toLowerCase()==='/recall '+r.key
+
+            );
+
+            log.querySelectorAll('.ltm')
+                .forEach(p=>p.remove());
+
+            if(!rows.length){
+
+                show('Memory','No match. '+help);
+            }
+
+            rows.reverse().forEach(card);
+        }
+
+        return true;
+    }
+
+    function offer(p,t){
+
+        if(t.length>180||/[?？]/.test(t)){
+            return;
+        }
+
+        const m=/^I (?:live in|moved to) (.+)$/i.exec(t);
+
+        const hint=m
+            ?'fact city = '+m[1]
+            :/^I prefer /i.test(t)
+                ?'preference style = '+t
+                :'';
+
+        if(hint){
+
+            button(
+                p,
+                'Remember',
+                ()=>save(hint)
+            );
+        }
+    }
+
+    function context(t,ms){
+
+        const live=read().filter(
+            r=>r.share===true
+        );
+
+        const keys=terms(t);
+
+        const chosen=live.map(r=>{
+
+            const n=[
+                ...terms(r.key+' '+r.value)
+            ].filter(w=>keys.has(w)).length;
+
+            return {
+
+                r,
+
+                score:
+                    n+
+                    (keys.has(r.key)?4:0)+
+                    (r.key==='style'?1:0)
+            };
+
+        })
+        .filter(x=>x.score>0)
+        .sort((x,y)=>
+            y.score-x.score||
+            Number(y.r.pin)-Number(x.r.pin)
+        )
+        .slice(0,3)
+        .map(x=>x.r);
+
+        const ids=new Set(
+            chosen.map(r=>r.id)
+        );
+
+        const history=ms.filter((m,i)=>{
+
+            const a=m.role==='assistant'
+                ?m
+                :ms[i+1];
+
+            return !Array.isArray(a?.used)||
+                a.used.every(id=>ids.has(id));
+        });
+
+        return {
+
+            history,
+
+            data:chosen.map(label),
+
+            used:chosen.map(r=>r.id),
+
+            names:chosen.map(r=>r.key)
+        };
+    }
+
+    return {handle,offer,context};
+
+})();
+
 async function sendMessage(bypass=false) {
   const text = box.value.trim();
 
   if (!text || send.disabled) return;
+  if(vault.handle(text))return;
   if(bypass!==true && fixes.handle(text))return;
 
   if(/^\/(find|notes)(\s|$)/i.test(text)){
@@ -2126,7 +2524,9 @@ async function sendMessage(bypass=false) {
 
   if (memory === null) return;
 
-  show('You', text).classList.add('sent');
+  const mine=show('You',text);
+  mine.classList.add('sent');
+  vault.offer(mine,text);
 
   messages.push({
     role: 'user',
@@ -2148,6 +2548,7 @@ async function sendMessage(bypass=false) {
   drawFace();
   log.scrollTop=log.scrollHeight;
 
+  const personal=vault.context(text,messages);
   const aborter=new AbortController();
   const deadline=setTimeout(()=>aborter.abort(),90000);
   let problem='Could not reach ECHOID. Check your connection and try again.';
@@ -2164,7 +2565,8 @@ async function sendMessage(bypass=false) {
           tz:localZone, gap_minutes:gapMinutes(),
         recap,
 
-        messages: fixes.history(messages).slice(
+        long_term:personal.data,
+        messages: fixes.history(personal.history).slice(
           recap ? -17 : -19
         ).map(m => ({
           role: m.role,
@@ -2234,6 +2636,8 @@ async function sendMessage(bypass=false) {
     // Synchronize review cooldown
     // with Social Tokens battery
 
+    if(data.calls && personal.names.length)
+      wait.dataset.effort=(wait.dataset.effort||'AI')+' / Memory: '+personal.names.join(', ');
     if(data.retry_after>0){
 
       restUntil=Math.max(
@@ -2263,7 +2667,8 @@ async function sendMessage(bypass=false) {
     messages.push({
       role: 'assistant',
       content: data.reply,
-      mood: wait.dataset.mood, face: replyFace
+      used:data.calls?personal.used:[],
+      mood:wait.dataset.mood,face:replyFace
     });
 
     // NEW: Automatically save the conversation
