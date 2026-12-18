@@ -1850,7 +1850,7 @@ function chooseMedia(data){
     mini.src=data; mini.hidden=false;
     med('echoEntry').classList.add('hasPhoto');
   }
-  med('mediaLabel').textContent=data?'Analyze with Groq · this turn only':'Create with OpenAI · paid request';
+  med('mediaLabel').textContent=data?'Analyze with Groq · this turn only':'Cloudflare · FLUX · shared daily limit';
   box.placeholder=data?'Ask about this image':'Describe an image';
   box.focus();
 }
@@ -1900,7 +1900,6 @@ async function sendMedia(text){
   if(!window.isSecureContext)return show('ECHOID','Open with HTTPS or localhost for image tools.');
   const vision=mediaMode==='vision';
   if(!vision&&!text)return box.focus();
-  if(!vision&&!confirm('Generate one image using the paid ECHOID API budget?'))return;
   const prompt=text||'Describe this image.';
   const payload={mode:mediaMode,prompt};
   if(vision)payload.photo=photo64.split(',')[1];
@@ -1931,7 +1930,7 @@ async function sendMedia(text){
       link.className='mediaSave';link.textContent='Download PNG';row.appendChild(link);
     }
     box.value='';resetMedia();
-  }catch{row.textContent='Image request interrupted. Check usage before retrying.'}
+  }catch{row.textContent='Image request interrupted. Please try later.'}
   finally{
     row.classList.remove('thinking');
     send.disabled=pick.disabled=med('mCancel').disabled=busy=false;

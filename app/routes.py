@@ -637,7 +637,12 @@ def routes(cfg, transport):
 
         return {
             "status":"ok",
-            "version":"5.0",
+            "version": "5.2",
+            "image_provider": "cloudflare",
+            "image_configured": bool(
+                re.fullmatch(r"[A-Fa-f0-9]{32}", os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip())
+                and os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+            ),
             "mode":mode,
             "cooldown_seconds":delay("*"),
                 "quota":({
@@ -1185,7 +1190,7 @@ def routes(cfg, transport):
 
         return with_mood(result,ctx)
 
-    # ECHOID private image tools: independent of text fallback and memory
+    # ECHOID public image tools: independent of text fallback and memory
     import base64, httpx, io
     from PIL import Image, UnidentifiedImageError
     from fastapi.responses import JSONResponse
@@ -1205,6 +1210,17 @@ def routes(cfg, transport):
                 return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
         except (ValueError, OSError, SyntaxError, Image.DecompressionBombError, UnidentifiedImageError):
             raise HTTPException(422,"Invalid or oversized photo.")
+
+    # Cloudflare FLUX returns base64 JPEG. Keep ECHOID's PNG download contract.
+    def as_png(raw):
+        if not raw or len(raw) > 10_000_000:
+            raise ValueError("Invalid image size")
+        with Image.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as img:
+            if max(img.size) > 2048 or min(img.size) < 1:
+                raise ValueError("Unexpected dimensions")
+            out = io.BytesIO()
+            img.convert("RGB").save(out, format="PNG", compress_level=2)
+            return out.getvalue()
 
     @api.post("/media")
     async def media(request: Request):
@@ -1235,10 +1251,11 @@ def routes(cfg, transport):
             if not isinstance(q,str) or not 1<=len(q.strip())<=1500:
                 raise HTTPException(422,"Enter a prompt of 1–1500 characters.")
             vision = mode=="vision"
-            key = cfg.key if vision else os.getenv("OPENAI_API_KEY","").strip()
-            if not key:
-                raise HTTPException(503,"Owner must enable " + ("Groq vision." if vision else "OpenAI image generation."))
+            provider = "Groq" if vision else "Cloudflare"
             if vision:
+                key = cfg.key
+                if not key:
+                    raise HTTPException(503, "Groq vision is not configured.")
                 if not isinstance(data.get("photo"),str):
                     raise HTTPException(422,"Select a photo.")
                 url = await asyncio.to_thread(clean_jpeg,data["photo"])
@@ -1248,9 +1265,15 @@ def routes(cfg, transport):
                         {"role":"user","content":[{"type":"text","text":q},{"type":"image_url","image_url":{"url":url}}]}],
                     "max_completion_tokens":1024}
             else:
-                endpoint = "https://api.openai.com/v1/images/generations"
-                payload = {"model":os.getenv("ECHOID_IMAGE_MODEL","gpt-image-2.5-flare"),
-                           "prompt":q,"n":1,"size":"1024x1024","output_format":"png"}
+                account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+                key = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+                if not re.fullmatch(r"[A-Fa-f0-9]{32}", account) or not key:
+                    raise HTTPException(503, "Check the Cloudflare account ID and Workers AI token in Render.")
+                endpoint = (
+                    f"https://api.cloudflare.com/client/v4/accounts/{account}"
+                    "/ai/run/@cf/black-forest-labs/flux-1-schnell"
+                )
+                payload = {"prompt": q.strip(), "steps": 4}
             retry = media_limits[mode].check("all") or (vision and daily.check("shared"))
             if retry:
                 raise HTTPException(429,"Local budget reached. Retry in about "+str((retry+59)//60)+" min.",
@@ -1259,52 +1282,54 @@ def routes(cfg, transport):
                 async with asyncio.timeout(160):
                     async with httpx.AsyncClient(transport=transport,timeout=150) as client:
                         r = await client.post(endpoint,json=payload,headers={"Authorization":"Bearer "+key})
-                if r.status_code == 429:
-                    provider = "Groq" if vision else "OpenAI"
-
-                    retry = r.headers.get("retry-after", "Unknown")
-
+                headers = {"Cache-Control": "no-store"}
+                if not vision and r.is_success and r.headers.get("content-type", "").startswith("image/"):
+                    raw = r.content
+                else:
                     try:
-                        error = r.json().get("error", {})
-                        code = error.get("code", "Unknown")
-                        error_type = error.get("type", "Unknown")
-                    except (ValueError, AttributeError):
-                        code = "Unknown"
-                        error_type = "Unknown"
-
-                    print(
-                        f"IMAGE ERROR | Provider: {provider} | "
-                        f"Model: {payload['model']} | "
-                        f"Code: {code} | Type: {error_type} | "
-                        f"Retry: {retry}",
-                        flush=True
-                    )
-
-                    raise HTTPException(
-                        429,
-                        f"{provider} image quota reached. "
-                        f"Retry: {retry} seconds."
-                        if retry.isdigit()
-                        else f"{provider} image service unavailable. Check quota."
-                    )
-                if r.status_code in (401,403):
-                    raise HTTPException(503,"Check provider key and model access.")
-                if r.status_code in (400,404,422):
-                    raise HTTPException(422,"Provider declined the request. Check the prompt and configured model.")
-                r.raise_for_status()
-                result = r.json()
-                headers = {"Cache-Control":"no-store"}
-                if vision:
-                    reply = result["choices"][0]["message"]["content"]
-                    if not isinstance(reply,str) or not reply.strip():
+                        result = r.json()
+                    except ValueError:
+                        result = {}
+                    if not isinstance(result, dict):
+                        result = {}
+                    if not r.is_success or result.get("success") is False:
+                        errors = result.get("errors")
+                        error = errors[0] if isinstance(errors, list) and errors else result.get("error")
+                        code = str(error.get("code", "")) if isinstance(error, dict) else ""
+                        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", code):
+                            code = "unknown"
+                        print(f"IMAGE ERROR | Provider: {provider} | Status: {r.status_code} | Code: {code}", flush=True)
+                        if r.status_code == 429:
+                            retry_raw = r.headers.get("retry-after", "").strip()
+                            detail = f"{provider} image limit reached."
+                            if re.fullmatch(r"[0-9]{1,8}", retry_raw):
+                                headers["Retry-After"] = retry_raw
+                                detail += f" Try again in {retry_raw} seconds."
+                            else:
+                                detail += " Check provider usage or try later."
+                            raise HTTPException(429, detail, headers=headers)
+                        if r.status_code in (401, 403):
+                            message = ("Check Groq key and vision access." if vision else
+                                       "Check Cloudflare account ID and Workers AI token permissions.")
+                            raise HTTPException(503, message)
+                        if r.status_code in (400, 404, 422):
+                            raise HTTPException(422, f"{provider} declined this request. Check the prompt and model.")
+                        raise HTTPException(502, f"{provider} image service unavailable.")
+                    if vision:
+                        reply = result["choices"][0]["message"]["content"]
+                        if not isinstance(reply, str) or not reply.strip():
+                            raise ValueError()
+                        return JSONResponse({"reply": reply}, headers=headers)
+                    obj = result.get("result", result)
+                    encoded = obj["image"]
+                    if not isinstance(encoded, str) or len(encoded) > 14_000_000:
                         raise ValueError()
-                    return JSONResponse({"reply":reply},headers=headers)
-                png = base64.b64decode(result["data"][0]["b64_json"],validate=True)
-                if not png.startswith(b"\x89PNG\r\n\x1a\n"):
-                    raise ValueError()
-                return Response(png,media_type="image/png",headers=headers)
-            except (TimeoutError,httpx.TimeoutException):
-                raise HTTPException(504,"Timed out. Generation might still be billed.")
-            except (httpx.HTTPError,ValueError,TypeError,KeyError,IndexError):
-                raise HTTPException(502,"Image provider failed. Check provider status.")
+                    raw = base64.b64decode(encoded, validate=True)
+                png = await asyncio.to_thread(as_png, raw)
+                return Response(png, media_type="image/png", headers=headers)
+            except (TimeoutError, httpx.TimeoutException):
+                raise HTTPException(504, f"{provider} timed out. No fallback was attempted.") from None
+            except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError,
+                    OSError, SyntaxError, Image.DecompressionBombError):
+                raise HTTPException(502, f"{provider} returned an unusable response.") from None
     return api
