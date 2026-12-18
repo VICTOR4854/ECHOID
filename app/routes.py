@@ -1259,8 +1259,34 @@ def routes(cfg, transport):
                 async with asyncio.timeout(160):
                     async with httpx.AsyncClient(transport=transport,timeout=150) as client:
                         r = await client.post(endpoint,json=payload,headers={"Authorization":"Bearer "+key})
-                if r.status_code==429:
-                    raise HTTPException(429,"Image provider quota reached. Try later.")
+                if r.status_code == 429:
+                    provider = "Groq" if vision else "OpenAI"
+
+                    retry = r.headers.get("retry-after", "Unknown")
+
+                    try:
+                        error = r.json().get("error", {})
+                        code = error.get("code", "Unknown")
+                        error_type = error.get("type", "Unknown")
+                    except (ValueError, AttributeError):
+                        code = "Unknown"
+                        error_type = "Unknown"
+
+                    print(
+                        f"IMAGE ERROR | Provider: {provider} | "
+                        f"Model: {payload['model']} | "
+                        f"Code: {code} | Type: {error_type} | "
+                        f"Retry: {retry}",
+                        flush=True
+                    )
+
+                    raise HTTPException(
+                        429,
+                        f"{provider} image quota reached. "
+                        f"Retry: {retry} seconds."
+                        if retry.isdigit()
+                        else f"{provider} image service unavailable. Check quota."
+                    )
                 if r.status_code in (401,403):
                     raise HTTPException(503,"Check provider key and model access.")
                 if r.status_code in (400,404,422):
