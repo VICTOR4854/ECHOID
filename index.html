@@ -1773,10 +1773,325 @@ function rankNotes(q,scores=[]){
     log.scrollTop=log.scrollHeight;
 }
 
-async function sendMessage() {
+
+const fixes=(()=>{
+
+    const key='echoid_fixes_48';
+
+    const norm=s=>s.trim()
+        .replace(/[?？]+$/,'')
+        .trim();
+
+    const skip=q=>
+        q.length>300||
+        /^(\/|calc:|budget:|local help|[\d( +*-]+$)|\b(time|today|now|pukul|sekarang)\b|现在几点|今天/i.test(q);
+
+    function read(){
+
+        try{
+
+            const rows=JSON.parse(
+                localStorage.getItem(key)||'[]'
+            );
+
+            return rows.filter(r=>
+                r&&
+                typeof r.q==='string'&&
+                typeof r.a==='string'
+            ).slice(0,50);
+
+        }catch{
+
+            return [];
+        }
+    }
+
+    function btn(p,label,fn){
+
+        const b=document.createElement('button');
+
+        b.type='button';
+        b.className='noteBtn';
+        b.textContent=label;
+
+        b.onclick=()=>{
+            if(!send.disabled)fn();
+        };
+
+        p.appendChild(b);
+
+        log.scrollTop=log.scrollHeight;
+    }
+
+    function write(rows,msg){
+
+        try{
+
+            if(rows.length){
+
+                localStorage.setItem(
+                    key,
+                    JSON.stringify(rows)
+                );
+
+            }else{
+
+                localStorage.removeItem(key);
+            }
+
+        }catch{
+
+            return show(
+                'Corrections',
+                'Storage unavailable. Nothing changed.'
+            );
+        }
+
+        log.querySelectorAll('.fixCard')
+            .forEach(el=>el.remove());
+
+        show('Corrections',msg);
+
+        react('tap',650);
+    }
+
+    function teach(q){
+
+        if(!norm(q)||skip(q)){
+
+            return show(
+                'Corrections',
+                'Use /teach followed by a short, non-time-sensitive question.'
+            );
+        }
+
+        const list=read();
+
+        const old=list.find(
+            r=>norm(r.q)===norm(q)
+        );
+
+        if(!old&&list.length>=50){
+
+            return show(
+                'Corrections',
+                'Limit: 50. Forget one first.'
+            );
+        }
+
+        const a=prompt(
+            'Save this question and answer in this browser only. No secrets.\n\n'
+            +q+
+            '\n\nCorrect answer (max 500):',
+            old?.a||''
+        )?.trim();
+
+        if(!a)return;
+
+        if(
+            a.length>500||
+            /gsk_|sk-proj-|bearer\s+\S+/i.test(q+' '+a)
+        ){
+
+            return show(
+                'Corrections',
+                'Not saved. Check length or sensitive credentials.'
+            );
+        }
+
+        write(
+            [
+                {q,a},
+                ...list.filter(r=>r!==old)
+            ],
+            old
+                ?'Updated.'
+                :'Saved. Use /corrections to manage.'
+        );
+    }
+
+    function card(r,q){
+
+        const same=q&&norm(q)===norm(r.q);
+
+        const p=show(
+            same
+                ?'ECHOID · saved answer'
+                :q
+                    ?'Related correction'
+                    :'Correction',
+
+            (same?'':r.q+'\n')+r.a+'\n'
+        );
+
+        p.classList.add('fixCard','fresh');
+
+        btn(p,'Edit',()=>teach(r.q));
+
+        btn(p,'Forget',()=>{
+
+            if(confirm('Forget this saved answer?')){
+
+                write(
+                    read().filter(
+                        x=>x.q!==r.q||x.a!==r.a
+                    ),
+                    'Saved answers refreshed.'
+                );
+            }
+        });
+
+        if(q){
+
+            btn(p,'Ask AI instead',()=>{
+
+                if(box.value.trim()){
+
+                    return show(
+                        'Draft',
+                        'Finish your draft first.'
+                    );
+                }
+
+                box.value=q;
+
+                sendMessage(true);
+            });
+        }
+    }
+
+    function handle(text){
+
+        if(/^\/(teach|corrections)\b/i.test(text)){
+
+            box.value='';
+
+            if(/^\/teach\s+/i.test(text)){
+
+                teach(text.slice(6).trim());
+
+            }else if(
+                /^\/corrections clear$/i.test(text)
+            ){
+
+                if(confirm(
+                    'Delete all corrections for this site in this browser?'
+                )){
+
+                    write([],'Cleared.');
+                }
+
+            }else if(/^\/corrections$/i.test(text)){
+
+                const rows=read();
+
+                if(!rows.length){
+
+                    show(
+                        'Corrections',
+                        'No saved answers.'
+                    );
+                }
+
+                rows.reverse().forEach(r=>card(r));
+
+            }else{
+
+                show(
+                    'Corrections',
+                    'Use /teach question, /corrections or /corrections clear.'
+                );
+            }
+
+            return true;
+        }
+
+        if(skip(text))return false;
+
+        const list=read();
+
+        let hit=list.find(
+            r=>norm(r.q)===norm(text)
+        );
+
+        if(!hit){
+
+            const words=terms(text);
+
+            let best=0.79;
+
+            for(const r of list){
+
+                if(
+                    String(r.q.match(/\d+/g))!==
+                    String(text.match(/\d+/g))
+                )continue;
+
+                const other=terms(r.q);
+
+                const common=[...words]
+                    .filter(w=>other.has(w))
+                    .length;
+
+                const score=
+                    2*common/(words.size+other.size);
+
+                if(common>=2&&score>best){
+
+                    best=score;
+                    hit=r;
+                }
+            }
+        }
+
+        if(!hit)return false;
+
+        box.value='';
+
+        show('You',text)
+            .classList.add('mine','fixCard');
+
+        card(hit,text);
+
+        react('tap',800);
+
+        return true;
+    }
+
+    function history(ms){
+
+        const saved=new Set(
+            read().map(r=>norm(r.q))
+        );
+
+        return ms.filter((m,i)=>{
+
+            const j=m.role==='user'?i:i-1;
+
+            return !(
+                ms[j]?.role==='user'&&
+                ms[j+1]?.role==='assistant'&&
+                saved.has(norm(ms[j].content))
+            );
+        });
+    }
+
+    return {
+
+        handle,
+        history,
+
+        attach:(p,q)=>
+            btn(p,'Correct',()=>teach(q))
+    };
+
+})();
+
+async function sendMessage(bypass=false) {
   const text = box.value.trim();
 
   if (!text || send.disabled) return;
+  if(bypass!==true && fixes.handle(text))return;
 
   if(/^\/(find|notes)(\s|$)/i.test(text)){
 
@@ -1849,7 +2164,7 @@ async function sendMessage() {
           tz:localZone, gap_minutes:gapMinutes(),
         recap,
 
-        messages: messages.slice(
+        messages: fixes.history(messages).slice(
           recap ? -17 : -19
         ).map(m => ({
           role: m.role,
@@ -1881,6 +2196,7 @@ async function sendMessage() {
     const mood = normalizeMood(data.mood);
     refreshDailyMood();
     replyFace=paintReply(wait,data.reply,mood);
+    if(data.calls>0)fixes.attach(wait,text);
     busy=false;
     react('reply',3200);
     if(data.effort){
