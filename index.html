@@ -559,6 +559,7 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
     <div class="panel">
       <h1 id="greeting">Hi HUMAN</h1>
       <p class="tag">Your AI assistant.<button type="button" class="noteBtn" id="pickNotes">+ Notes</button>
+<button type="button" id="semBtn" class="noteBtn">Meaning: off</button>
 <input type="file" id="noteFiles" hidden multiple accept=".md,.txt"></p>
       <div id="mood-glow" class="mood-glow" data-mood="neutral" role="status" aria-live="polite" aria-atomic="true">
         <button type="button" id="soul" aria-label="React with ECHOID"><span class="eye">-</span><span class="mouth">w</span><span class="eye">-</span><span class="sleep-note">zzZ</span></button>
@@ -1313,7 +1314,7 @@ function noteLine(label,text){
     return p;
 }
 
-function dropNotes(){
+function dropNotes(){ stopSem();
     pages=[];
     pick.textContent='+ Notes';
 
@@ -1406,19 +1407,272 @@ files.onchange=async()=>{
     }
 };
 
+
+function semWorker(){
+
+    let embed;
+    let vectors=[];
+
+    self.onmessage=async({data})=>{
+
+        try{
+
+            if(data.docs){
+
+                const base=
+                    'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/';
+
+                const {pipeline,env}=
+                    await import(base+'transformers.min.js');
+
+                env.allowLocalModels=false;
+
+                env.backends.onnx.wasm.numThreads=1;
+                env.backends.onnx.wasm.wasmPaths=base;
+
+                const model=await pipeline(
+                    'feature-extraction',
+                    'Xenova/all-MiniLM-L6-v2',
+                    {
+                        device:'wasm',
+                        dtype:'q8'
+                    }
+                );
+
+                embed=async rows=>(
+                    await model(rows,{
+                        pooling:'mean',
+                        normalize:true
+                    })
+                ).tolist();
+
+                for(let i=0;i<data.docs.length;i+=4){
+
+                    vectors.push(
+                        ...await embed(
+                            data.docs.slice(i,i+4)
+                        )
+                    );
+
+                    postMessage({
+                        count:vectors.length
+                    });
+                }
+
+                postMessage({ready:true});
+
+            }else{
+
+                const [q]=await embed([data.q]);
+
+                postMessage({
+                    scores:vectors.map(v=>
+                        v.reduce(
+                            (s,x,j)=>s+x*q[j],0
+                        )
+                    )
+                });
+            }
+
+        }catch{
+
+            postMessage({failed:true});
+
+        }
+    };
+}
+
+const sem=document.getElementById('semBtn');
+
+let engine=null;
+let ready=false;
+let pending='';
+let timer;
+
+function stopSem(){
+
+    clearTimeout(timer);
+
+    engine?.terminate();
+
+    engine=null;
+    pending='';
+    ready=false;
+
+    sem.textContent='Meaning: off';
+}
+
+function failSem(){
+
+    const q=pending;
+
+    stopSem();
+
+    noteLine(
+        'Notes',
+        'Meaning search unavailable. Using keywords.'
+    );
+
+    if(q)rankNotes(q);
+}
+
+sem.onclick=()=>{
+
+    if(engine)return stopSem();
+
+    if(!pages.length){
+        return noteLine(
+            'Notes',
+            'Load notes first.'
+        );
+    }
+
+    if(pages.length>200){
+        return noteLine(
+            'Notes',
+            'Use 200 passages or fewer for meaning search.'
+        );
+    }
+
+    if(!confirm(
+        'Load MiniLM from Hugging Face and software from jsDelivr? Tens of MB on first use. Matching runs on this device.'
+    ))return;
+
+    try{
+
+        const blob=new Blob(
+            ['('+semWorker.toString()+')()'],
+            {type:'text/javascript'}
+        );
+
+        const url=URL.createObjectURL(blob);
+
+        try{
+
+            engine=new Worker(
+                url,
+                {type:'module'}
+            );
+
+        }finally{
+
+            URL.revokeObjectURL(url);
+
+        }
+
+        const w=engine;
+
+        sem.textContent='Loading...';
+
+        timer=setTimeout(failSem,180000);
+
+        w.onerror=w.onmessageerror=()=>{
+            if(engine===w)failSem();
+        };
+
+        w.onmessage=({data})=>{
+
+            if(engine!==w)return;
+
+            if(data.failed)return failSem();
+
+            if(data.count){
+
+                sem.textContent=
+                    'Indexing '+data.count+'/'+pages.length;
+
+                return;
+            }
+
+            clearTimeout(timer);
+
+            ready=true;
+
+            sem.textContent='Meaning: on';
+
+            if(data.scores&&pending){
+
+                const q=pending;
+
+                pending='';
+
+                rankNotes(q,data.scores);
+            }
+        };
+
+        w.postMessage({
+            docs:pages.map(p=>p.body)
+        });
+
+    }catch{
+
+        failSem();
+
+    }
+};
+
 function findNotes(q){
+
+    if(!ready)return rankNotes(q);
+
+    if(pending){
+        return noteLine(
+            'Notes',
+            'Still searching. Please retry shortly.'
+        );
+    }
+
+    pending=q;
+
+    sem.textContent='Searching...';
+
+    timer=setTimeout(failSem,12000);
+
+    try{
+
+        engine.postMessage({q});
+
+    }catch{
+
+        failSem();
+
+    }
+}
+
+function rankNotes(q,scores=[]){
 
     const words=[...terms(q)];
 
     if(!words.length){
-        return noteLine('Notes','Try a specific keyword.');
+        return noteLine(
+            'Notes',
+            'Try a specific keyword.'
+        );
     }
 
-    const hits=pages.map(p=>({
-        ...p,
-        score:words.filter(w=>p.keys.has(w)).length
-    }))
-    .filter(p=>p.score>=Math.max(1,Math.ceil(words.length/2)))
+    const best=Math.max(0,...scores);
+
+    const hits=pages.map((p,i)=>{
+
+        const exact=
+            words.filter(w=>p.keys.has(w)).length
+            /words.length;
+
+        const sim=scores[i]||0;
+
+        const ok=
+            exact>=0.5||
+            sim>=Math.max(0.38,best-0.10);
+
+        return {
+            ...p,
+            score:ok
+                ?exact*0.55+Math.max(0,sim)*0.45
+                :0
+        };
+
+    })
+    .filter(p=>p.score>0)
     .sort((a,b)=>b.score-a.score)
     .slice(0,3);
 

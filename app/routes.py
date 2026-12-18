@@ -531,7 +531,7 @@ def routes(cfg, transport):
 
         return {
             "status":"ok",
-            "version":"4.6",
+            "version":"4.7",
             "mode":mode,
             "cooldown_seconds":delay("*"),
             "primary_hold_seconds":delay(cfg.model)
