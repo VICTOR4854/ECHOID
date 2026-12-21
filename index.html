@@ -867,14 +867,14 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
     <a class="logo" href="#">ECHOID</a>
     <div class="nav__right">
       <ul class="nav__links">
-        <li><a href="#story">Story</a></li><li><a href="#platforms">Platforms</a></li><li><a href="#identity">Identity</a></li><li><a href="#contact">Contact</a></li>
+        <li><a data-orbit href="/arcade" style="color:#a5f5ff">Arcade</a></li><li><a href="#story">Story</a></li><li><a href="#platforms">Platforms</a></li><li><a href="#identity">Identity</a></li><li><a href="#contact">Contact</a></li>
       </ul>
       <a class="cta" href="#join" onclick="document.getElementById('box').focus()">Join up</a>
       <button class="toggle" id="toggle" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu"><span></span><span></span><span></span></button>
     </div>
   </header>
   <div class="mmenu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Site menu" aria-hidden="true" inert>
-    <a href="#story" style="--i:0">Story</a><a href="#platforms" style="--i:1">Platforms</a><a href="#identity" style="--i:2">Identity</a><a href="#contact" style="--i:3">Contact</a><a class="mcta" href="#join" style="--i:4">Join up</a>
+    <a href="#story" style="--i:0">Story</a><a href="#platforms" style="--i:1">Platforms</a><a href="#identity" style="--i:2">Identity</a><a href="#contact" style="--i:3">Contact</a><a data-orbit href="/arcade" style="--i:4;color:#a5f5ff">Arcade</a><a class="mcta" href="#join" style="--i:4">Join up</a>
   </div>
   <main class="hero__body">
     <div class="panel">
@@ -5343,6 +5343,44 @@ function frame(ms){
 requestAnimationFrame(frame);
 })();
 
+</script>
+
+<!-- echoid-arcade-1 -->
+<script>
+(()=>{
+ const orb=document.querySelector('#orb54'), art=orb?.querySelector('canvas');
+ const small=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!orb||!art||small||!orb.animate)return;
+ let busy=false;
+ function flight(from,to,next){
+   let temp=document.createElement('canvas');temp.width=art.width;temp.height=art.height;
+   temp.getContext('2d').drawImage(art,0,0);
+   temp.style.cssText='width:100px;height:100px;pointer-events:none;position:fixed;z-index:2147483646;left:-50px;top:-50px';
+   document.body.append(temp);orb.style.visibility='hidden';
+   let path=(x,y,d)=>'translate('+x+'px,'+y+'px) rotate('+d+'deg)';
+   temp.animate([{transform:path(...from,0)},{transform:path((from[0]+to[0])/2,(from[1]+to[1])/2-46,185)},{transform:path(...to,360)}],{duration:480,easing:'ease-in-out',fill:'forwards'});
+   function clean(){temp.remove();orb.style.visibility='';busy=false}
+   window.addEventListener('pageshow',e=>{if(e.persisted)clean()},{once:true});
+   setTimeout(()=>{if(next){next();setTimeout(clean,1500)}else clean()},480)
+ }
+ const center=r=>[r.left+r.width/2,r.top+r.height/2];
+ document.querySelectorAll('a[data-orbit]').forEach(a=>a.addEventListener('click',e=>{
+   if(e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();if(busy)return;busy=true;
+   let dest=center(a.getBoundingClientRect());
+   flight(center(orb.getBoundingClientRect()),dest,()=>{
+     try{sessionStorage.setItem('echoFlight',JSON.stringify([dest[0]/innerWidth,dest[1]/innerHeight,Date.now()]))}catch{}
+     location.assign(a.href)
+   })
+ }));
+ try{
+   let [x,y,at]=JSON.parse(sessionStorage.getItem('echoReturn'));sessionStorage.removeItem('echoReturn');
+   if(Date.now()-at<15000){
+    document.documentElement.classList.remove('echoid-opening-active');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>flight([innerWidth*x,innerHeight*y],center(orb.getBoundingClientRect()))))
+   }
+ }catch{}
+})();
 </script>
 </body>
 </html>

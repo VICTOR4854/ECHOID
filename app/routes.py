@@ -739,6 +739,10 @@ def routes(cfg, transport):
 
     last_quota = {}
 
+    @api.get("/arcade")
+    async def orbit_match_page():
+        return FileResponse(BASE / "orbit.html", headers={"Cache-Control": "no-cache"})
+
     @api.get("/health")
     async def health():
 
