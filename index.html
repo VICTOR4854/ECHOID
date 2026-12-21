@@ -4136,7 +4136,7 @@ box.addEventListener('keydown', e => {
 })();
 </script>
 <script>
-// ECHOID 5.7 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
+// ECHOID 5.8 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
 (function(root){
 const names=['Idle','Waiting','Building','Success','Done','Warning','Error'];
 const tau=Math.PI*2, sin=Math.sin,cos=Math.cos, clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -4411,7 +4411,7 @@ function follow(e){
  if(box.readOnly||!box.value||job){focus=0;aim=null;return}
  focus=clock+2.65;contactEnd=eventEnd=0;task=0;
  if(e.type==='input'||e.type==='compositionupdate'){
-   lastInput=clock;
+   if(clock-lastInput>1.2)change58({curiosity:10,boredom:-10});lastInput=clock;
    const mark=box.value.charAt((box.selectionEnd??box.value.length)-1);
    punctuation=/[?？]/.test(mark)?'?':/[!！]/.test(mark)?'!':'';
  }
@@ -4435,21 +4435,68 @@ function startActivity(kind){
  actStart=clock;act=previousAct=kind;
  actEnd=clock+({stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
 }
-function chooseActivity(){
- const status=app(),mood=clock<vibeEnd?vibe:mappings[status.baseline];
- const options={
-  happy:['dance','dance','play','peek'],playful:['play','play','dance','code'],
-  curious:['code','code','play','peek'],neutral:['code','peek','play'],
-  warm:['nap','play','peek','dance'],calm:['code','nap','play','peek'],
-  shy:['peek','nap'],annoyed:['code','peek','nap'],angry:['peek','nap'],
-  sad:['peek','nap'],panic:['peek','nap'],technical:['code','code','peek']
- };
- if(Math.random()<.43){
-   const picks=(['sad','panic','angry'].includes(mood)?['stretch','inspect']:micro).filter(v=>v!==previousAct);
-   return startActivity(picks[Math.floor(Math.random()*picks.length)])
+// Browser-only temperament: no messages, identifiers or network requests.
+function baseline58(){
+ const d=new Date(),h=d.getHours()+d.getMinutes()/60;
+ const day=(1+Math.cos((h-14)*Math.PI/12))/2;
+ const weekend=[0,6].includes(d.getDay());
+ return {happiness:weekend?67:d.getDay()===1?49:58,energy:26+55*day,
+ curiosity:43+18*day,boredom:13,mischief:weekend?52:39,
+ sleepiness:81-66*day,confidence:59}
+}
+let base58=baseline58(),traits={...base58},rebase=30,acc=0,taps=0,softUntil=0;
+function change58(delta){
+ for(const k in delta)traits[k]=clamp(traits[k]+delta[k],0,100)
+}
+function tick58(dt){
+ acc+=dt;if(acc<.2)return;
+ const t=acc;acc=0;
+ if(clock>=rebase){base58=baseline58();rebase=clock+30}
+ for(const k in traits)traits[k]+=(base58[k]-traits[k])*(1-Math.exp(-t/72));
+ const reading=focus>clock&&box.value&&!job;
+ const sleeping=act==='nap'||(act==='rest'&&app().sleep&&!reading&&!job&&clock>=eventEnd);
+ const dancing=act==='dance'||act==='play',working=act==='code'||job;
+ change58({energy:t*(sleeping?1.65:dancing?-1.48:working?-.48:0),
+ sleepiness:t*(sleeping?-1.85:dancing?.81:working?.22:0),
+ curiosity:t*(reading?3.5:act==='inspect'?-.78:0),
+ boredom:t*(sleeping?-.8:reading||working||act!=='rest'?-3.4:clock<eventEnd?-1:.79),
+ happiness:dancing?t*.66:0})
+}
+function react58(kind,tech){
+ change58({boredom:-24,curiosity:tech?10:2,confidence:tech?7:0});
+ if(['sad','angry','panic','error'].includes(kind)){
+  softUntil=clock+35;
+  change58({happiness:-13,mischief:-17,confidence:kind==='error'?-9:-2})
+ }else if(['happy','playful','warm'].includes(kind)){
+  softUntil=0;
+  change58({happiness:kind==='happy'?19:11,energy:6,sleepiness:-7,
+   mischief:kind==='playful'?20:4,confidence:kind==='happy'?11:4})
  }
- const pool=(status.idle&&clock>vibeEnd?['nap','peek','nap','code']:options[mood]||options.calm).filter(i=>i!==previousAct);
- startActivity(pool[Math.floor(Math.random()*pool.length)]||'peek')
+}
+function quietFace(){
+ if(clock<softUntil)return 'calm';
+ if(traits.sleepiness>74)return 'sleep';
+ if(traits.happiness>74)return 'happy';
+ if(traits.mischief>56)return 'playful';
+ if(traits.curiosity>72)return 'curious';
+ if(traits.confidence<38)return 'shy';
+ return ''
+}
+function chooseActivity(){
+ const {energy:e,happiness:h,curiosity:c,boredom:b,mischief:m,sleepiness:z,confidence:f}=traits;
+ const gentle=clock<softUntil||z>70,technical=clock<vibeEnd&&vibe==='technical';
+ const weights={
+ nap:Math.max(1,z-25)*1.8+(app().idle?25:0),
+ peek:9+c*.22,inspect:4+c*.32,stretch:8+z*.18,
+ code:gentle?0:(technical?110:0)+(c+f)*e/340,
+ balance:gentle?0:m*.21,
+ play:gentle?0:(m+b)*e/125,
+ dance:gentle?0:Math.max(0,h-42)*e*f/3100
+ };
+ weights[previousAct]=0;
+ let roll=Math.random()*Object.values(weights).reduce((a,b)=>a+b,0);
+ for(const [kind,w] of Object.entries(weights))if((roll-=w)<0){startActivity(kind);return}
+ startActivity('peek')
 }
 function pose(i){if(i!==stance){stance=i;poseStart=clock}button.dataset.pose=EchoOrb.names[i]}
 function event55(i,mood,seconds,text=''){
@@ -4459,6 +4506,8 @@ function event55(i,mood,seconds,text=''){
 }
 function state(i){
  if(i===0){vibeEnd=0;job=task=0;eventEnd=focus=contactEnd=0;rest(5);return}
+ if(i===6)react58('error',false);
+ if(i===3||i===4)react58('happy',false);
  event55(i,['calm','curious','neutral','happy','happy','panic','error'][i],i<3?Infinity:3.2)
 }
 function answer(text,mood,faceText){
@@ -4481,13 +4530,16 @@ function answer(text,mood,faceText){
  const exact=mappings[faceText]===kind?faceText:'';
  const technical=/```|\b(python|javascript|html|css|function|debug|code|uvicorn|fastapi|nginx|programming)\b|代码|编程|pengaturcaraan/i.test(s);
  vibe=technical&&!['sad','panic','angry'].includes(kind)?'technical':kind;
- vibeEnd=clock+42;
+ vibeEnd=clock+42;react58(kind,technical);
  event55(role,kind,clamp(3.6+s.length/90,3.7,7.5),exact);
  if(!role&&vibe==='technical'&&!reduce.matches){startActivity('code');actEnd=eventEnd}
 
 }
 function tap(){
- const pool=clock-lastTouch<.68?['shy','annoyed','surprised','playful']:['warm','happy','surprised','shy','playful'];
+ taps=clock-lastTouch<1.25?taps+1:1;
+ if(taps===1)change58({mischief:6,happiness:3,boredom:-8});
+ if(taps===3)change58({mischief:7,confidence:-3});
+ const pool=taps>=3?['annoyed','shy','annoyed','surprised']:traits.mischief>57?['playful','happy','shy']:['warm','happy','surprised','shy','playful'];
  const options=pool.filter(m=>m!==lastJoy&&m!==button.dataset.feel);
  contact=lastJoy=options[Math.floor(Math.random()*options.length)];lastTouch=clock;contactEnd=clock+1.9;
  if(mode==='drag')mode=dragInitial
@@ -4502,13 +4554,14 @@ function resolve(){
   else if((status.reaction==='curious'||look)&&act==='rest'){feel='curious';name='curious'}
   else if(status.reaction==='reply'&&status.replyFace){text=status.replyFace;feel=mappings[text]||'neutral';name='reply'}
   else if(status.reaction==='tap'){feel='happy';name='tap'}
-  else if(status.sleep||act==='nap'||(status.idle&&act==='rest')){feel='sleep';name='sleep'}
+  else if(act==='nap'||(act==='rest'&&(status.sleep||status.idle))){feel='sleep';name='sleep'}
   else if(act==='dance')feel='happy';
   else if(act==='play')feel='playful';
   else if(act==='inspect'||act==='peek')feel='curious';
   else if(act==='stretch')feel='warm';
   else if(act==='balance')feel='surprised';
   else if(act==='code')feel='neutral';
+  else if(quietFace()){feel=quietFace();if(feel==='sleep')name='sleep'}
   else {text=status.baseline||'-w-';feel=mappings[text]||'neutral'}
  }
  if(drag?.moved||mode==='fly'||mode==='return'){
@@ -4521,12 +4574,13 @@ function resolve(){
  return {feel,name,text,style,breakTime}
 }
 function mind(dt,b){
+ tick58(dt);
  if(clock>=eventEnd&&!job)task=0;
  let result=resolve();
  if(!reduce.matches&&clock>=actEnd&&(act!=='rest'||result.breakTime)){
    if(act==='rest')chooseActivity();
    else if(act==='nap'&&result.breakTime&&!app().idle)startActivity('stretch');
-   else rest(random(6,14));
+   else rest(clamp(random(7,14)+(traits.sleepiness-traits.boredom)*.055,4.5,17));
    result=resolve()
  }
  const {feel,name,text,style}=result;
@@ -4571,7 +4625,7 @@ function mind(dt,b){
  eyeX+=(targetX-eyeX)*(1-Math.exp(-dt*11));eyeY+=(targetY-eyeY)*(1-Math.exp(-dt*11));
  return {...result,blink,glance}
 }
-window.echoidPet={state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
+window.echoidPet={traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
  activity(name){if(['dance','play','nap','code','peek',...micro].includes(name)&&!job){state(0);startActivity(name)}}};
 function jump(strength){
  if(mode!=='walk'||reduce.matches)return;
@@ -4611,7 +4665,7 @@ function release(e){
  if(reduce.matches){dock(b);return}
  if(e.type!=='pointerup'||e.timeStamp-d.time>110){vx=vy=0}
  if(Math.hypot(vx,vy)<105){home(b);return}
- mode='fly';flight=clock;vx=clamp(vx,-2000,2000);vy=clamp(vy,-1250,1100);
+ change58({energy:-4,confidence:-5,boredom:-14});mode='fly';flight=clock;vx=clamp(vx,-2000,2000);vy=clamp(vy,-1250,1100);
  if(Math.abs(vx)>320&&Math.abs(vy)<130)vy=-260;
 }
 button.onpointerup=button.onpointercancel=button.onlostpointercapture=release;
@@ -4649,7 +4703,7 @@ function frame(ms){
      const diff=dest-x;
      if(Math.abs(diff)>1.4){
        dir=Math.sign(diff);
-       const speed=Math.min(252,Math.abs(diff)*6.6);
+       const speed=Math.min(205+traits.energy*.85+traits.curiosity*.48,Math.abs(diff)*6.6);
        x+=dir*dt*speed;walk+=dt*Math.min(15,speed*.25);step=Math.min(.78,speed/60)*Math.sin(walk);
      }
    }
