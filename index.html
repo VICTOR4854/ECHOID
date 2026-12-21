@@ -3773,6 +3773,15 @@ const vault=(()=>{
 
 })();
 
+function moodSignal64(text){
+ if(!/(?:how (?:are|do|have)|your (?:day|mood)|how.s it going|apa khabar|macam mana|bagaimana|心情|你.*(?:好|感觉|怎么样))/iu.test(text)||text.length>95)return {};
+ const pet=window.echoidPet, m=pet?.traits?.(),p=pet?.personality?.();
+ if(!m||!p||pet.habits?.().enabled===false)return {};
+ const mood=restUntil>Date.now()||m.sleepiness>=65||m.energy<32?'sleepy':
+    m.happiness<48?'quiet':m.mischief>=58||p.trickster>=34?'playful':
+    m.curiosity>74||p.scholar>=33?'curious':m.happiness>=66||p.artist>=35||new Date().getDay()===5?'upbeat':'quiet';
+ return {'X-ECHOID-Vibe':mood}
+}
 async function sendMessage(bypass=false) {
   const text = box.value.trim();
 
@@ -3851,7 +3860,7 @@ async function sendMessage(bypass=false) {
     const r = await fetch('/chat', {
       method: 'POST', signal:aborter.signal,
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json', ...moodSignal64(text)
       },
 
       // Send recent messages to the AI
@@ -3894,7 +3903,8 @@ async function sendMessage(bypass=false) {
     const mood = normalizeMood(data.mood);
     refreshDailyMood();
     replyFace=paintReply(wait,data.reply,mood);
-    window.echoidPet?.answer(data.reply,wait.dataset.mood,replyFace);
+    if(data.checkin && window.echoidPet?.checkin64)replyFace=window.echoidPet.checkin64(data.checkin);
+    else window.echoidPet?.answer(data.reply,wait.dataset.mood,replyFace);
     if(data.calls>0)fixes.target(text);
     vault.suggest(data.suggestion,text);
     busy=false;
@@ -5181,7 +5191,10 @@ if(controls62){
  reset.onclick=()=>{if(confirm('Reset mascot habits and mood? Your chats and saved memories will not change.'))reset62()};
  repaint62()
 }
-window.echoidPet={personality:blend63,habits:info62,enableHabits:enable62,resetHabits:reset62,cue:cue61,traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
+window.echoidPet={checkin64(hint){
+ const feel=({sleepy:'sleep',quiet:'warm',upbeat:'happy',playful:'playful',curious:'curious'})[hint]||'warm';
+ event55(0,feel,4.5,symbols[feel]);return symbols[feel]
+},personality:blend63,habits:info62,enableHabits:enable62,resetHabits:reset62,cue:cue61,traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
  activity(name){if(['dance','play','nap','code','peek',...micro,...hobbies,...kinds63,...Object.keys(cosmos)].includes(name)&&!job){state(0);startActivity(name)}}};
 function jump(strength){
  if(mode!=='walk'||reduce.matches)return;

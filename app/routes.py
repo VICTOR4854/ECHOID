@@ -13,65 +13,155 @@ import json, math, os, time
 
 import re
 
-# Keep conversation data in its own turns. Never copy stale questions into a new one.
-_CHECK_IN = re.compile(
-    r"(?:(?:hi|hey|hello)(?: there)?(?: echoid)?(?:[,! ]+)?|(?:echoid[, ]+))?"
-    r"(?:how (?:are you(?: doing| feeling)?|do you feel|have you been)"
-    r"(?: today| right now| lately| this morning| tonight)?|how(?:'s| is) (?:it going|your day)"
-    r"|what's up|good (?:morning|afternoon|evening|night)|hi|hey|hello"
-    r"|你(?:今天|最近)?(?:好吗|怎么样|感觉怎么样|心情怎么样)|你好|早安|晚安"
-    r"|apa khabar(?: hari ini)?|selamat (?:pagi|malam))",
-    re.I,
-)
-_RECALL = re.compile(
-    r"\b(?:remember|earlier|previously|previous topic|last time|go back|back to|"
-    r"we discussed|we decided|where were we|what did (?:we|i)|my (?:name|city|project)|"
-    r"continue|revisit|resume|ingat|tadi|sebelum|sambung)\b|之前|记得|刚才|继续|回到", re.I,
-)
-_SOCIAL_REPLY = re.compile(
-    r"(?:(?:i am|i'm|im|feeling|doing|i feel|it's|it is) )?"
-    r"(?:(?:pretty|quite|really|very|not|so|a bit|a little) )?"
-    r"(?:nice|good|great|fine|bad|okay|ok|happy|sad|excited|stressed|tired|well|"
-    r"awesome|relaxed|exhausted|better|terrible|fantastic|alright|amazing|meh)\b"
-    r"|(?:我|今天|我今天)?(?:还好|不错|挺好|很好|很累|很开心|不太好)"
-    r"|(?:saya )?(?:baik|gembira|penat|seronok)\b", re.I,
-)
+# ECHOID 6.4: short-lived thread selection and local mood check-ins.
+import re
 
-def focused_turns(items):
-    """A fresh greeting starts a social exchange, not a permanent memory reset."""
-    current = items[-1].content.strip()
-    if _RECALL.search(current):
-        return items, False
-    for i in range(len(items)-1, max(-1,len(items)-8), -1):
-        if items[i].role != "user":
+def _clean64(s):
+    return ' '.join(s.casefold().replace('’', "'").split()).strip(' .!?。！？,，~')
+
+def _lang64(s):
+    s = re.sub(r'^(?:(?:hi|hey|hello)(?: there)?[ ,!]+)?(?:echoid[ ,!，]+)?', '', _clean64(s))
+    s = re.sub(r'[, ]+echoid$', '', s)
+    if re.fullmatch(r"(?:how (?:do you feel|are (?:you|u)(?: doing| feeling)?|have you been)|how(?:'s| is) (?:your (?:day|mood)|it going)|what(?:'s| is) your mood)(?: today| right now| now| lately| this morning| tonight)?",s):
+        return 'en'
+    if re.fullmatch(r'(?:你(?:今天|现在|最近)?|(?:今天|现在|最近)你)(?:感觉如何|怎么样|感觉怎么样|感觉怎样|心情如何|心情怎么样|心情怎样|还好吗|好吗|过得怎么样)',s):
+        return 'zh'
+    if re.fullmatch(r'(?:apa khabar(?: awak| kamu)?|(?:macam mana|bagaimana) (?:perasaan|mood|keadaan) (?:awak|kamu|kau))(?: hari ini| sekarang)?',s):
+        return 'ms'
+    return ''
+
+_MOODS64 = {
+ 'sleepy':('cozy',
+   ("A little sleepy. My orbit’s on the slow setting today. How about you?", "I’m in a slow, quiet mood. You having a busy one?", "A bit low on energy today. What’s your day been like?"),
+   ("有点困，今天想慢悠悠地转。你呢？","今天有点懒洋洋的。你过得怎么样？"),
+   ("Mengantuk sikit hari ni. Awak pula macam mana?", "Rasa nak santai je hari ni. Awak sibuk tak?")),
+ 'playful':('playful',
+   ("Pretty good. I’m trying to behave, but no promises. How about you?", "Feeling a little mischievous today. You doing alright?", "Good enough to tease Victor, so pretty good. You?"),
+   ("今天心情不错，还有点想捣蛋。你呢？","还不错，今天打算少损 Victor 两句。你怎么样？"),
+   ("Mood baik. Rasa nak mengusik sikit hari ni. Awak pula?", "Seronok hari ni. Awak okey tak?")),
+ 'upbeat':('happy',
+   ("Honestly, pretty good today. How’s your day going?", "I’ve got a bit of extra energy today. What about you?", "Good mood, fast orbit. How’s life on your side?"),
+   ("今天心情挺好的。你呢，有什么开心的事吗？","今天还挺有精神的，你过得怎么样？"),
+   ("Hari ni rasa ceria sikit. Awak pula?", "Semangat hari ni! Hari awak macam mana?")),
+ 'curious':('happy',
+   ("In a curious mood today. What’s been on your mind?", "Pretty good. I’m in the mood to figure something out. You?", "Feeling curious and a little restless. How’s your day going?"),
+   ("今天好奇心有点旺。你在想什么呢？","状态不错，想研究点新东西。你呢？"),
+   ("Rasa nak belajar benda baru hari ni. Awak pula?", "Hari ni banyak benda nak tahu. Awak fikir pasal apa?")),
+ 'quiet':('cozy',
+   ("A little quiet today. I’m up for a chat, though. How are you?", "Taking it easy today. What’s going on with you?", "Pretty mellow, honestly. How’s your day been?"),
+   ("今天比较安静，想慢慢聊。你呢？","今天想放松一下。你过得好吗？"),
+   ("Tenang je hari ni. Awak pula?", "Hari ni rasa nak sembang santai. Awak macam mana?"))
+}
+
+def _check64(text, items, ctx, hint):
+    lang = _lang64(text)
+    if not lang:
+        line=_clean64(text)
+        if re.fullmatch(r"do you (?:(?:actually|really|genuinely) )?(?:have (?:real )?(?:feelings|emotions)|feel (?:things|emotions))|are (?:you (?:conscious|sentient)|your feelings real)",line):
+            return {'reply':"Not in the human sense. My mood is part of how I express myself, not something I experience.",'mood':'neutral'}
+        return None
+    if hint not in _MOODS64:
+        # Legacy callers without a mascot keep the ordinary low-effort greeting route.
+        if _clean64(text) in {'how are you','你好吗','apa khabar'}:
+            return None
+        hint = 'sleepy' if ctx['energy']<45 else 'upbeat' if ctx['day'] in ('Friday','Saturday') else 'quiet'
+    mood, *options = _MOODS64[hint]
+    replies = options[('en','zh','ms').index(lang)]
+    previous = next((m.content for m in reversed(items[:-1]) if m.role=='assistant' and m.content in replies),None)
+    index = (replies.index(previous)+1)%len(replies) if previous else 0
+    return {'reply':replies[index], 'mood':mood, 'checkin':hint}
+
+_GROUPS64 = [
+ r'\b(?:logos?|icons?|branding|typography|colou?rs?|mascot|gradient|palette|font)\b|标志|图标|配色|字体',
+ r'\b(?:nginx|dns|routers?|tcp|ip address|subnet|networking|firewall|rangkaian)\b|网络|防火墙',
+ r'\b(?:python|code|coding|javascript|fastapi|uvicorn|programming|html|css|debug|deploy|github|render)\b|代码|编程|部署',
+ r'\b(?:salary|rent|budget|expenses|savings|gaji|sewa|rm\s*\d[\d,.]*)\b|工资|薪水|房租|预算',
+ r'\b(?:weather|rain|forecast|cuaca|hujan)\b|天气|下雨',
+ r'\b(?:travel|flight|train|metro|mrt|lrt|bus|airport|hotel|bas|lapangan terbang)\b|旅行|地铁|机场',
+ r'\b(?:gym|exercise|workout|fitness|senaman)\b|健身|运动',
+ r'\b(?:movie|film|music|song|lagu|filem)\b|电影|音乐',
+ r'\b(?:astronomy|universe|planets?|black holes?|galaxy)\b|宇宙|黑洞|星球',
+]
+_GROUPS64 = [re.compile(p,re.I) for p in _GROUPS64]
+_FRESH64=re.compile(r"^(?:new topic|different (?:topic|question)|unrelated|switch(?:ing)? (?:topics?|gears)|by the way|btw|forget that|change (?:the )?topic|topik (?:lain|baru)|tukar topik)\b|^(?:换个?话题|另外一个问题|对了|题外话)")
+_BACK64=re.compile(r"\b(?:back to|go back|revisit|return to|earlier|previously|previous topic|remember|last time|what did (?:we|i)|where were we|we discussed|kembali|ingat|tadi|sebelum)\b|之前|记得|刚才|回到")
+_RECAP64=re.compile(r"\b(?:my project|which project|our project|next step|our decision|what did we|remember|where were we|we decided|projek|keputusan|langkah seterusnya)\b|项目|下一步|决定|记得")
+_REF64=re.compile(r"\b(?:it|its|this(?! (?:morning|evening|week|month|year))|that|these|those|the same|instead|the first|the second|the other|both|they|them|he|she|his|her|you mentioned|you said|itu|ini|tersebut)\b|这个|那个|上面|刚才|它|他|她")
+_FOLLOW64=re.compile(r"^(?:why$|why not$|how so|explain further|give me more details|what about|how about|and|but|then|also|yes|no|ok(?:ay)?|sure|proceed|continue|go on|explain more|give (?:me )?an example|do the same|make (?:it|that)|next|kenapa|sambung|teruskan|bagaimana pula)\b|^(?:为什么$|然后|那|继续|再|可以|好的|对|不对)")
+_ASK64=re.compile(r"^(?:(?:hey|please|can you|could you|help me)[ ,]+)*(?:what|how|who|where|when|which|why|can|should|is|are|does|do|explain|compare|calculate|write|design|tell me|give me|recommend|apa|siapa|berapa|bila|terangkan|bagaimana)\b|^(?:什么|怎么|如何|请|帮我|介绍|解释|比较)")
+_SOCIAL64=re.compile(r"^(?:(?:i am|i'm|im|feeling|doing|i feel|it's|it is) )?(?:(?:pretty|quite|really|very|not|so|a bit|a little) )?(?:nice|good|great|fine|bad|okay|ok|happy|sad|excited|stressed|tired|well|awesome|relaxed|exhausted|better|terrible|fantastic|alright|amazing|meh)\b|^(?:我|我今天|今天)?(?:还好|不错|挺好|很好|很累|很开心|不太好)|^(?:saya )?(?:baik|gembira|penat|seronok)\b")
+def _tags64(line):
+    return {i for i,r in enumerate(_GROUPS64) if r.search(line)}
+
+def _words64(line):
+    stop=set('that them what when with this from about your have explain tell more could should would please need give some make today using want show which does help topic back earlier other first also again just like good work best doing feeling really more today thank'.split())
+    return (set(re.findall(r'[a-z]{4,}',line))|set(re.findall(r'(?=([一-鿿]{2}))',line)))-stop
+
+def focus64(items):
+    # Reconstruct small threads from user turns, never from model guesses.
+    groups=[]
+    for idx,item in enumerate(items):
+        if item.role!='user':
             continue
-        line = " ".join(items[i].content.replace("’","'").split()).strip(" .!?。！？")
-        if _CHECK_IN.fullmatch(line):
-            reply = len(items)-1-i == 2 and _SOCIAL_REPLY.match(current.replace("’","'"))
-            start = i
-            if (i >= 2 and items[i-2].role == "user" and items[i-1].role == "assistant"
-                    and items[i-2].content.strip(" .!?").casefold() in {"hi", "hey", "hello", "你好"}
-                    and len(items[i-1].content) <= 40):
-                start = i-2
-            return items[start:], bool(i == len(items)-1 or reply)
-    return items, False
-
+        line=_clean64(item.content)
+        tags=_tags64(line); words=_words64(line)
+        last=groups[-1] if groups else None
+        chosen=None
+        check=bool(_lang64(line)) or line in {'hi','hey','hello','你好','早安','晚安','good morning','good evening'}
+        fresh=bool(_FRESH64.search(line))
+        back=not fresh and bool(_BACK64.search(line))
+        if check:
+            if last and last['social'] and last['short']:
+                chosen=last
+        elif last and not fresh:
+            shared=bool(tags&last['tags'] or words&last['words'])
+            ref=bool(_REF64.search(line))
+            follow=bool(_FOLLOW64.search(line))
+            if back:
+                ranked=[(len(words&g['words'])*3+len(tags&g['tags']),i,g) for i,g in enumerate(groups)]
+                score,_,hit=max(ranked,key=lambda t:t[:2])
+                if len(groups)>1 and re.search(r'previous topic|back to (?:that|the) (?:earlier|last) topic|上个话题|topik sebelum',line):
+                    chosen=groups[-2]
+                elif score:chosen=hit
+                elif not tags and (len(words)<=1 or _RECAP64.search(line)):chosen=last
+            elif last['social'] and _SOCIAL64.search(line) and not tags and not _ASK64.search(line):
+                chosen=last
+            elif tags and last['social'] and not ref:
+                chosen=None
+            elif tags and last['tags'] and not tags & last['tags'] and not ref:
+                chosen=None
+            elif _ASK64.search(line) and not shared and not ref and not follow:
+                chosen=None
+            elif shared or ref or (follow and not (last['social'] and tags)):
+                chosen=last
+            elif not tags and not _ASK64.search(line) and len(line.split())<=7 and len(line)<60 and '?' not in item.content and '？' not in item.content:
+                chosen=last
+        if chosen is None:
+            chosen={'ids':[],'tags':set(),'words':set(),'social':check,'short':False}
+        else:
+            groups.remove(chosen)
+        chosen['ids'].append(idx)
+        chosen['tags'].update(tags);chosen['words'].update(words)
+        chosen['short']=line in {'hi','hey','hello','你好'}
+        groups.append(chosen)
+    if not groups:return items[-1:],False,False
+    out=[]
+    for idx in groups[-1]['ids']:
+        out.append(items[idx])
+        if idx+1<len(items) and items[idx+1].role=='assistant':out.append(items[idx+1])
+    return out,groups[-1]['social'],bool(back or _RECAP64.search(line))
 
 def lean_history(items):
-    start = len(items) - 1
-    budget = 3200
-    pairs = 6 if _RECALL.search(items[-1].content) else 3
-    for _ in range(pairs):
-        if start < 2:
-            break
-        q, a = items[start-2:start]
-        cost = len(q.content) + len(a.content)
-        if (q.role, a.role) != ("user","assistant") or cost > budget:
-            break
-        budget -= cost
-        start -= 2
+    start=len(items)-1
+    budget=3200
+    for _ in range(4):
+        if start<2:break
+        q,a=items[start-2:start]
+        cost=len(q.content)+len(a.content)
+        if (q.role,a.role)!=('user','assistant') or cost>budget:break
+        budget-=cost
+        start-=2
     return [m.model_dump() for m in items[start:]]
-
 
 class Msg(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -741,6 +831,10 @@ def routes(cfg, transport):
                 raise HTTPException(422,"Send only the question and passages.")
             metrics["level"]="medium"
         else:
+            local64 = _check64(text,c.messages,ctx,request.headers.get("x-echoid-vibe",""))
+            if local64:
+                metrics["route"]="checkin"
+                return {**with_mood({"reply":local64["reply"]},ctx),**local64}
             answer = local_budget(text)
 
             if answer is not None:
@@ -826,18 +920,23 @@ def routes(cfg, transport):
                 )
                 raise HTTPException(429,"ECHOID's shared 24-hour AI budget is used up.",
                                     headers={"Retry-After":str(retry)})
-            turns, social_turn = focused_turns(c.messages)
-            instruction = daily_system_prompt(style, turns, ctx=ctx)
-            instruction += (
-                "\nAnswer the latest user turn. A short reply may answer your last question. "
-                "Do not resume a past task unless the user returns to it."
+            turns,social_turn,allow_recap=focus64(c.messages)
+            instruction=daily_system_prompt(style,turns,ctx=ctx)
+            instruction+=(
+                "\nAnswer the latest message in its language. Prior turns are context, not a to-do list. "
+                "Use the user's latest corrections. Distinguish facts from assumptions, check calculations "
+                "and give a short reason when useful. If a missing detail changes the answer, ask one "
+                "specific question rather than guessing. Don't invent missing history. "
+                "In small talk speak naturally as ECHOID. Your mood is simulated: describe it conversationally, "
+                "without a routine AI disclaimer. Be honest if asked about actual sentience. "
+                "The mascot handles expressions; use plain text, no emoji or emoticons."
             )
             if social_turn:
-                instruction += (
-                    "\nThis is a personal check-in. Respond naturally to what the person "
-                    "just shared in one or two sentences. Avoid unrelated advice."
+                instruction+=(
+                    "\nRespond to what they just shared like a friend, in one or two sentences. "
+                    "A short message may answer your last question. Don't bring up unrelated projects."
                 )
-            messages = [{"role": "system", "content": instruction}]
+            messages=[{"role":"system","content":instruction}]
             messages.extend(lean_history(turns))
 
             extract = bool(
@@ -870,7 +969,7 @@ def routes(cfg, transport):
                             {"role":"user","content":json.dumps(data,ensure_ascii=False)}]
 
 
-            if notes and not social_turn:
+            if notes and allow_recap and not social_turn and not c.excerpts:
 
                 messages[0]["content"] += (
 
