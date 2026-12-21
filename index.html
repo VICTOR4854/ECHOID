@@ -4136,7 +4136,7 @@ box.addEventListener('keydown', e => {
 })();
 </script>
 <script>
-// ECHOID 6.2 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
+// ECHOID 6.3 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
 (function(root){
 const names=['Idle','Waiting','Building','Success','Done','Warning','Error'];
 const tau=Math.PI*2, sin=Math.sin,cos=Math.cos, clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -4448,6 +4448,60 @@ function paint(c,t,state=0,opt={}){
   }
   c.restore()
  }
+ // Small character-specific idle gestures. Draw after the face and ring.
+ if(!state&&!opt.reading&&!opt.scene&&fx>0&&['scholar','artist','trickster','owl','dreamer'].includes(activity)){
+  const a=age60,sky='#85ebff',violet='#bdabff',gold='#ffca66',coral='#ff8564';
+  const paw=(x,y)=>{r(x-.84,y-.6,1.68,1.47);r(x-.5,y-.69,1,.25,'#626d86')};
+  c.save();c.globalAlpha*=fx;
+  if(activity==='scholar'){
+   group(-.85,3.62,-.09,()=>{
+    r(-3.85,-2.4,7.7,5.1,'#597499');r(-3.5,-2.1,7,4.42,'#fff2cb');
+    for(let i=0;i<4;i++)r(-4,-1.8+i*1.13,1.08,.45,sky);
+    for(let i=0;i<3;i++)r(-2.3,-1.25+i*1.19,4.65*clamp((a%3)*1.23-i),.44,'#485276');
+    paw(-3.9,.91);
+    group(-2.3+4.65*((a%3)*1.23%1),-1.1+1.17*Math.min(2,Math.floor((a%3)*1.23)),.59,()=>{
+     r(-.42,-4.2,.84,3.95,gold);r(-.21,-.4,.42,.64,ink);r(-.43,-4.32,.86,.6,coral);paw(.7,-1.75)
+    })
+   })
+  }else if(activity==='artist'){
+   const colors=[coral,gold,sky,violet,'#83f1bf'];
+   group(-1.96,3.75,-.24,()=>{
+    pixels(-3.5,-2.25,.5,['...xxxxxxxx...','.xxxxxxxxxxxx.','xxxxxxxxxxxxxx','xxxxxxxxxxxxxx','xxxxxxxxxxxxxx','xxxx..xxxxxxxx','.xxx..xxxxxx..','..xxxxxxxxx...','....xxxxx.....'],{x:'#ffe1af'});
+    colors.forEach((co,i)=>{const q=3.42+i*.85;r(-.5+2.46*cos(q),-.45+1.34*sin(q),1.04,1.04,co)});
+    paw(-3.25,1.21)
+   });
+   const dip=.5-.5*cos(a*4);
+   group(4.1-5.2*dip,-1.4+4.22*dip,-.55+.97*dip,()=>{
+    r(-.34,0,.68,5.37,'#cc8159');r(-.58,-.14,1.16,1.19,white);
+    r(-.58,-1.48,1.16,1.42,colors[Math.floor((a+.78)/1.57)%5]);paw(.22,3.35)
+   })
+  }else if(activity==='trickster'){
+   const p=a*4.7;
+   for(const i of [-1,1]){
+    const y=1.5+.42*i*sin(p);paw(7*i,y);
+    const k=Math.max(0,i*sin(p));
+    diamond(7*i,y-.98-6.6*k,1.88,i===1?sky:gold);diamond(7*i,y-.98-6.6*k,1.02,white)
+   }
+   const xx=7.1*cos(p),yy=-1.2-8.4*Math.abs(sin(p));
+   diamond(xx,yy,2.21,violet);diamond(xx,yy,1.05,white)
+  }else if(activity==='owl'){
+   group(2.1,3.7,.16*sin(a*1.5),()=>{
+    pixels(-3.25,-2.8,.5,['....yyyyyy...','..yyyy.......','.yyyy........','.yyy.........','yyy..........','yyy..........','yyyy........y','.yyyy......yy','.yyyyyyyyyyy.','..yyyyyyyyy..','....yyyyy....'],{y:gold});
+    diamond(1.25,-.9,1.55+.42*sin(a*3),white);paw(-2.76,1.44);paw(2.64,1.18)
+   });
+   diamond(-6.88,-5.4+.76*sin(2*a),1.12,sky);diamond(5.75,-7.6,1.4+.32*sin(a*4),violet)
+  }else{
+   const stars=[[-8,-5],[-6,-9],[-2,-8],[.9,-10.3],[5,-8.8],[8,-5.5]];
+   const lit=clamp(a/3)*5;
+   for(let i=0;i<stars.length;i++){
+    const [x,y]=stars[i];
+    if(i>0){let [ox,oy]=stars[i-1];for(let j=1;j<6&&i-1+j/6<lit;j++)mote(ox+(x-ox)*j/6,oy+(y-oy)*j/6,.34,'#80a8e8')}
+    if(i<=lit)diamond(x,y,1.32+.36*sin(4*a+i),i%2?gold:sky)
+   }
+   paw(6.23,-2.47+.53*sin(3*a))
+  }
+  c.restore()
+ }
  if(activity==='code'&&!state){
   // Mini terminal and alternating key presses
   group(0,3.55+.09*wave,0,()=>{
@@ -4665,7 +4719,7 @@ function startActivity(kind){
    if(kind==='eclipse')eclipse60=clock+180;
    actEnd=clock+cosmos[kind];return
  }
- actEnd=clock+({coffee:5.1,game:6.25,book:7.2,planet:5.2,scope:6.4,stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
+ actEnd=clock+({scholar:5.9,artist:5.2,trickster:4.7,owl:5.5,dreamer:5.2,coffee:5.1,game:6.25,book:7.2,planet:5.2,scope:6.4,stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
 }
 // Browser-only temperament: no messages, identifiers or network requests.
 function baseline58(){
@@ -4678,13 +4732,46 @@ function baseline58(){
 }
 let base58=baseline58(),traits={...base58},rebase=30,acc=0,taps=0,softUntil=0;
 // Only numerical scores and timing metadata. Separate from conversation memory.
-const key62='echoid.mascot.habits.v1',empty62=()=>({coding:0,painting:0,teasing:0,caution:0,night:0,waking:0});
+const key62='echoid.mascot.habits.v1',empty62=()=>({coding:0,painting:0,teasing:0,caution:0,night:0,waking:0,reflection:0});
 let habits62=empty62(),enabled62=true,permanent62=true,lastNight62=0,stamp62=Date.now(),saveAt62=15,lastWake62=-30,grumpy62=0,offAt62=null;
 let repaint62=()=>{};
 const late62=()=>{const hour=new Date().getHours();return hour>=23||hour<5};
+// A neutral prior keeps each style possible. Influence is relative, not a diagnosis.
+const labels63={scholar:'Scholar',artist:'Artist',trickster:'Troublemaker',owl:'Night Owl',dreamer:'Dreamer'};
+const kinds63=Object.keys(labels63);
+function blend63(){
+ const h=enabled62?habits62:empty62();
+ const a=[14+h.coding+.16*h.reflection,14+h.painting+.1*h.reflection,
+ 14+h.teasing+.14*h.caution,14+h.night+.09*h.waking,14+h.reflection+.15*h.painting+.08*h.night];
+ const total=a.reduce((n,v)=>n+v,0),exact=a.map(v=>v*100/total),pct=exact.map(Math.floor);
+ const order=exact.map((v,i)=>i).sort((i,j)=>(exact[j]-pct[j])-(exact[i]-pct[i]));
+ const left=100-pct.reduce((x,y)=>x+y,0);for(let i=0;i<left;i++)pct[order[i]]++;
+ return Object.fromEntries(kinds63.map((k,i)=>[k,pct[i]]))
+}
+function tune63(weights,gentle,hour){
+ if(!enabled62)return;
+ const mix=blend63(),late=hour>=22||hour<6;
+ const quiet=clock<softUntil;
+ for(const k of kinds63)weights[k]=mix[k]*(quiet?.33:.76);
+ if(gentle){weights.trickster=0;weights.artist*=.55}
+ weights.owl*=late?1.7:.38;
+ weights.book+=mix.scholar*.83;weights.scope+=mix.dreamer*.82;
+ weights.inspect+=mix.artist*.32;weights.peek+=mix.dreamer*.36;
+ if(!gentle){
+  weights.code+=mix.scholar*.55;weights.paint+=mix.artist*.38;
+  weights.play+=mix.trickster*.56;weights.game+=mix.trickster*.69;
+  weights.planet+=mix.dreamer*.36;weights.dance+=mix.trickster*.38
+ }
+ if(late)weights.nap*=1-mix.owl*.005;
+ if(hour>=5&&hour<10)weights.coffee+=mix.owl*.48;
+}
 function nightOwl62(){return enabled62&&habits62.night>=32&&late62()}
 function rhythm62(){
- const b=baseline58();
+ const b=baseline58(),mix=blend63();
+ b.curiosity+=(mix.scholar-20)*.19;
+ b.mischief+=(mix.trickster-20)*.27;
+ b.happiness+=(mix.artist-20)*.11;
+ if(new Date().getHours()>=5&&new Date().getHours()<10)b.sleepiness+=Math.max(0,mix.owl-20)*.14;
  if(nightOwl62()){
   b.energy+=habits62.night*.34;b.sleepiness-=habits62.night*.44
  }
@@ -4847,7 +4934,7 @@ function chooseActivity(){
  play:gentle?0:(m+b)*e/125,
  dance:gentle?0:Math.max(0,h-42)*e*f/3100
  };
- weights[previousAct]=0;
+ tune63(weights,gentle,hour);weights[previousAct]=0;
  let roll=Math.random()*Object.values(weights).reduce((a,b)=>a+b,0);
  for(const [kind,w] of Object.entries(weights))if((roll-=w)<0){startActivity(kind);return}
  startActivity('peek')
@@ -4886,7 +4973,8 @@ function answer(text,mood,faceText){
  const exact=mappings[faceText]===kind?faceText:'';
  const technical=/```|\b(python|javascript|html|css|function|debug|code|uvicorn|fastapi|nginx|programming)\b|代码|编程|pengaturcaraan/i.test(s);
  vibe=technical&&!['sad','panic','angry'].includes(kind)?'technical':kind;
- vibeEnd=clock+42;react58(kind,technical);learn62(technical?'coding':null,13);
+ const reflective=/\b(astronomy|galax(?:y|ies)|constellations?|stargazing|black holes?|cosmos|universe|poetry|poems?|philosophy|galaksi|alam semesta|falsafah|puisi)\b|星空|宇宙|黑洞|哲学|诗歌/iu.test(s);
+ vibeEnd=clock+42;react58(kind,technical);learn62(technical?'coding':reflective?'reflection':null,13);
  event55(role,kind,clamp(3.6+s.length/90,3.7,7.5),exact);
  if(!role&&vibe==='technical'&&!reduce.matches){startActivity('code');actEnd=eventEnd}
 
@@ -4898,6 +4986,12 @@ function tap(){
  const grump=wake62();
  learn62('teasing',taps>1?3:6);
  const pool=grump?['annoyed','angry','shy']:habits62.teasing>=29?['annoyed','playful','playful','shy']:taps>=3?['annoyed','shy','annoyed','surprised']:traits.mischief>57?['playful','happy','shy']:['warm','happy','surprised','shy','playful'];
+ if(enabled62&&!grump&&clock>=softUntil&&taps<3){
+  const mix=blend63();
+  for(const [k,expression] of Object.entries({scholar:'curious',artist:'happy',trickster:'playful',owl:'warm',dreamer:'shy'})){
+   for(let j=25;j<mix[k];j+=12)pool.push(expression)
+  }
+ }
  const options=pool.filter(m=>m!==lastJoy&&m!==button.dataset.feel);
  contact=lastJoy=options[Math.floor(Math.random()*options.length)];lastTouch=clock;contactEnd=clock+1.9;
  if(mode==='drag')mode=dragInitial
@@ -4917,6 +5011,11 @@ function resolve(){
   else if(act==='meteor')feel=clock-actStart<1.76?'curious':'happy';
   else if(act==='portal')feel='playful';
   else if(act==='gravity'||act==='eclipse')feel='curious';
+  else if(act==='scholar')feel='neutral';
+  else if(act==='artist')feel='happy';
+  else if(act==='trickster')feel='playful';
+  else if(act==='owl')feel='warm';
+  else if(act==='dreamer')feel='curious';
   else if(act==='coffee')feel='warm';
   else if(act==='game'||act==='planet')feel='playful';
   else if(act==='book'||act==='scope')feel='curious';
@@ -4985,12 +5084,17 @@ function mind(dt,b){
  const quiet=!reduce.matches&&result.breakTime&&act==='rest'&&feel!=='sleep';
  if(quiet&&clock>glanceAt){
   gx=(Math.random()<.5?-1:1)*random(.55,.96);gy=random(-.7,.45);
-  glanceUntil=clock+random(.65,1.42);glanceAt=clock+random(3.3,6.9)
+  const drift=blend63().dreamer;
+  if(enabled62&&Math.random()<drift/100)gy=-.96;
+  glanceUntil=clock+random(.65,1.42)+Math.max(0,drift-20)*.011;glanceAt=clock+random(3.3,6.9)
  }
  const glance=quiet&&clock<glanceUntil&&clock>=stamp;
  let target=null;
  if(clock<focus&&box.value&&aim&&!job){target=aim}
  else if(result.scene==='lens'||result.scene==='paint'||result.scene==='sweep'||result.scene==='nervous')target={x:x+53,y:y+38};
+ else if(act==='dreamer')target={x:x+clamp((clock-actStart-1.5)*42,-60,60),y:y-78};
+ else if(act==='scholar'||act==='artist')target={x:x+23*Math.sin(3*(clock-actStart)),y:y+55};
+ else if(act==='trickster')target={x:x+75*Math.cos(4.7*(clock-actStart)),y:y-55};
  else if(act==='code'){target={x:x+35*Math.sin(clock*4),y:y+58}}
  else if(act==='play'){target={x:x+85*Math.cos(clock*4*Math.PI/3),y:y-90}}
  else if(act==='meteor'&&clock-actStart<1.8)target={x:x-53,y:y-55};
@@ -5020,8 +5124,9 @@ if(controls62){
  panel.id='habitPanel62';panel.setAttribute('aria-labelledby','habitTitle62');
  panel.innerHTML=`<form method="dialog"><button aria-label="Close" autofocus>×</button></form>
  <h2 id="habitTitle62">Mascot habits</h2>
- <p>These scores shape ECHOID’s expressions and hobbies. They fade by half each week.</p>
- <div class="scores"></div>
+ <div class="person63"><h3>Personality mix</h3><div class="blend63"></div>
+ <p>These shares guide idle activities, not chat replies. The mix starts evenly and shifts with experience.</p>
+ <details><summary>Learned habits</summary><p>Each score fades by half per week. Space, poetry and philosophy replies encourage the Dreamer.</p><div class="scores"></div></details></div>
  <p class="status" role="status"></p>
  <div class="actions"><button type="button">Pause learning</button><button type="button">Reset habits</button></div>`;
  const css=document.createElement('style');
@@ -5039,14 +5144,31 @@ if(controls62){
  #habitPanel62 .scores div{display:grid;grid-template-columns:112px 1fr 32px;align-items:center;gap:6px;margin:12px 0;font:13px system-ui}
  #habitPanel62 output{font:13px monospace;text-align:right;color:#8deeea}
  #habitPanel62 progress{accent-color:#73e5db;width:100%;height:8px}
+ #habitPanel62 h3{margin:19px 0 12px;font:500 15px system-ui}
+ #habitPanel62 summary{cursor:pointer;font:14px system-ui;color:#98eaf4}
+ #habitPanel62 .blend63 div{display:grid;grid-template-columns:104px 1fr 35px;align-items:center;gap:6px;margin:10px 0;font:13px system-ui}
+ #habitPanel62 .blend63 span{height:6px;display:block;background:#2c3446;border-radius:8px;overflow:hidden}
+ #habitPanel62 .blend63 b{display:block;height:100%;background:var(--tint63);border-radius:8px;transition:width .55s}
+ #habitPanel62 .blend63 output{color:var(--tint63)}
  #habitDemo{text-align:center}`;
  document.head.append(css);controls62.append(open);document.body.append(panel);
  const rows={},status=panel.querySelector('.status'),[toggle,reset]=panel.querySelectorAll('.actions button');
- for(const [k,title] of Object.entries({coding:'Coding',painting:'Painting',teasing:'Banter',caution:'Caution',night:'Night owl',waking:'Grumpy wake'})){
+ for(const [k,title] of Object.entries({coding:'Coding',painting:'Painting',teasing:'Banter',caution:'Caution',night:'Night owl',waking:'Grumpy wake',reflection:'Reflection'})){
   const row=document.createElement('div');row.innerHTML=title+'<progress max="100"></progress><output></output>';
   row.querySelector('progress').setAttribute('aria-label',title);rows[k]=row;panel.querySelector('.scores').append(row)
  }
+ const blendRows={};
+ for(const [i,k] of kinds63.entries()){
+  const row=document.createElement('div');row.innerHTML=labels63[k]+'<span><b></b></span><output></output>';
+  row.style['--tint63']=['#82ecff','#ffaf89','#fe91be','#beb2ff','#9ae5c8'][i];
+  row.style.setProperty?.('--tint63',['#82ecff','#ffaf89','#fe91be','#beb2ff','#9ae5c8'][i]);
+  panel.querySelector('.blend63').append(row);blendRows[k]=row
+ }
  repaint62=()=>{
+  panel.querySelector('.person63').hidden=!enabled62;
+  for(const [k,v] of Object.entries(blend63())){
+   blendRows[k].querySelector('b').style.width=v+'%';blendRows[k].querySelector('output').textContent=v+'%'
+  }
   open.textContent=enabled62?'Habits':'Paused';open.dataset.paused=String(!enabled62);
   open.setAttribute('aria-label',enabled62?'Mascot habits':'Mascot habits paused');
   toggle.textContent=enabled62?'Pause learning':'Resume learning';
@@ -5059,8 +5181,8 @@ if(controls62){
  reset.onclick=()=>{if(confirm('Reset mascot habits and mood? Your chats and saved memories will not change.'))reset62()};
  repaint62()
 }
-window.echoidPet={habits:info62,enableHabits:enable62,resetHabits:reset62,cue:cue61,traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
- activity(name){if(['dance','play','nap','code','peek',...micro,...hobbies,...Object.keys(cosmos)].includes(name)&&!job){state(0);startActivity(name)}}};
+window.echoidPet={personality:blend63,habits:info62,enableHabits:enable62,resetHabits:reset62,cue:cue61,traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
+ activity(name){if(['dance','play','nap','code','peek',...micro,...hobbies,...kinds63,...Object.keys(cosmos)].includes(name)&&!job){state(0);startActivity(name)}}};
 function jump(strength){
  if(mode!=='walk'||reduce.matches)return;
  mode='hop';vy=-strength;vx=dir*32;walkAfter=clock+.8;
