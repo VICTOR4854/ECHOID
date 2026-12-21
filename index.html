@@ -4136,7 +4136,7 @@ box.addEventListener('keydown', e => {
 })();
 </script>
 <script>
-// ECHOID 5.8 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
+// ECHOID 5.9 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
 (function(root){
 const names=['Idle','Waiting','Building','Success','Done','Warning','Error'];
 const tau=Math.PI*2, sin=Math.sin,cos=Math.cos, clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -4263,6 +4263,74 @@ function paint(c,t,state=0,opt={}){
    if(l<u)r(l,v,u-l,1,'#ffe17d')
  }
  c.restore();
+ // Props live in the same coordinate space as the orb.
+ if(!state&&!opt.reading&&opt.progress>0){
+  const k=opt.progress,u=opt.age, gold='#ffbf54', violet='#ac99ff', slate='#384563', ice='#bcefff';
+  const paw=(x,y)=>{r(x-.84,y-.6,1.68,1.47);r(x-.5,y-.69,1,.25,'#626d86')};
+  c.save();c.globalAlpha*=k;c.translate(0,(1-k)*1.3);
+  if(activity==='coffee'){
+   const sip=Math.pow(.5-.5*cos(u*2.55),2);
+   group(2.9-2.4*sip,3.4-2.56*sip,.07-.28*sip,()=>{
+    pixels(-2,-1.5,.5,['wwwwwwww..','wbbbbbbwww','wwwwwwww.w','wwwrrwww.w','wwrrrrwwww','swwrrwws..','.ssssss...'],{w:white,b:'#70391c',s:'#b6cde6',r:'#fa6345'});
+    for(let i=0;i<2;i++){
+     const p=(u*.94+i*.48)%1;c.save();c.globalAlpha*=sin(Math.PI*p)*(1-sip);
+     for(let j=0;j<3;j++)r(.95*i+.29*sin(8*p+j)-.5,-2-p*2.1-j*.38,.35,.41,ice);
+     c.restore()
+    }
+    paw(2.53,.33);paw(-2.16,.74)
+   })
+  }else if(activity==='dance'){
+   pixels(-7.5,-8,.5,['..........VVVVVVVVVV..........','......VVVVPPPPPPPPPPVVVV......','....VVPPPP..........PPPPVV....','...VVP..................PVV...','..VVP....................PVV..','.VVP......................PVV.','.VP........................PV.','.VP........................PV.','.VP........................PV.','.VP........................PV.'],{V:'#d1cbff',P:'#7f68e5'});
+   for(let i of [-1,1])group(i*6.54,-1.35,0,()=>{
+    pixels(-1.25,-2,.5,['.VVV.','VPPPV','VBBBV','VBCBV','VBCBV','VBBBV','VPPPV','.VVV.'],{V:violet,P:slate,B:ink,C:music>0?cyan:gold})
+   })
+  }else if(activity==='book'){
+   group(0,3.15+.13*sin(3*u),0,()=>{
+    for(const i of [-1,1])group(0,0,-.13*i,()=>{
+      const x=i<0?-4.65:0;
+      r(x,-1.9,4.65,4.6,'#fc704a');r(x+.26,-2.28,4.12,4.32,'#ffecc3');
+      for(let j=0;j<3;j++)r(x+.88,-1.5+j*.94,2.67-(j===2?.87:0),.35,'#97756b')
+    });
+    r(-.21,-2,.42,4.93,'#b55138');
+    const p=clamp((u%2.4-1.65)/.72);
+    if(p>0&&p<1){const w=4.1*cos(p*Math.PI);r(Math.min(0,w),-2.2-sin(p*Math.PI),Math.abs(w),4.4,'#fffdf3')}
+    paw(-4.6,1);paw(4.6,1)
+   })
+  }else if(activity==='game'){
+   group(0,3.35+.14*sin(u*8),.065*sin(u*7),()=>{
+    r(-5.21,-2.1,10.42,4.2,'#51d5eb');r(3,-2.1,2.2,4.2,'#ff6862');
+    r(-3.35,-2.16,6.7,4.32,slate);r(-2.94,-1.7,5.88,3.39,'#0b1732');
+    r(-2.94,1,5.88,.45,'#70de9b');
+    r(-1.78,.05-1.23*Math.max(0,sin(u*5)),.87,.88,gold);
+    r(2.4-(u*4%4.5),.26,.51,.74,'#fa7e78');
+    r(-4.75,-.7,1.14,.4);r(-4.39,-1.07,.4,1.14);
+    r(3.7,-.48,.45,.45);r(4.32,-.99,.45,.45);
+    for(const i of [-1,1])paw(i*4.75,.92+.4*i*sin(u*13))
+   })
+  }else if(activity==='scope'){
+   const a=-.43+.15*sin(u*1.75),X=3.5+4.56*cos(a),Y=-1.55+4.56*sin(a);
+   for(const i of [-1,1])group(X,Y,-i*.29,()=>r(-.26,0,.52,7.35-Y,slate));
+   group(3.5,-1.55,a,()=>{
+    r(0,-.65,3,1.3,ice);r(1.65,-1.15,5,2.3,'#687eaa');r(4,-1.54,3.6,3.07,'#adc6eb');
+    r(1.55,-1.24,.68,2.48,gold);r(7,-1.9,1.13,3.8,gold);r(8,-1.37,.57,2.74,cyan);
+    paw(3,1.45)
+   });
+   diamond(6.5,-8,1+.4*sin(u*5),gold);diamond(9,-9,.65,ice)
+  }else if(activity==='planet'){
+   const a=u*2.42,xx=8.3*cos(a),yy=-.45-8.2*Math.abs(sin(a));
+   for(const i of [-1,1]){hand(i,1.78+.21*i*cos(a),2.68);paw(i*8.15,.73+.42*i*cos(a))}
+   group(xx,yy,.34*sin(a),()=>{
+    pixels(-2,-2,.5,['..pppp..','.pwwppp.','pwwppppv','ppppppvv','pppppvvv','ppppvvvv','.pvvvvv.','..vvvv..'],{p:'#8ad8ff',w:white,v:'#7464d5'});
+    group(0,0,-.38,()=>{r(-3,-.1,6,.52,gold);r(-2.46,.42,4.92,.28,'#fff4bc')})
+   })
+  }else if(activity==='nap'){
+   group(1.45,3.82+.18*sin(2*u),-.18,()=>{
+    pixels(-4.5,-2.25,.5,['ww..............ww','wppwwwwwwwwwwwwppw','.wppppppppppppppw.','.wppppppppppppppw.','.wppllllllllllppw.','.wllllllllllllllw.','.wllllllllllllllw.','wllwwwwwwwwwwwwllw','ww..............ww'],{w:'#eeeaff',p:'#cfc8ff',l:'#a092ea'});
+    diamond(0,0,1.88,white);paw(-3.41,.21);paw(3.41,.21)
+   })
+  }
+  c.restore()
+ }
  if(activity==='code'&&!state){
   // Mini terminal and alternating key presses
   group(0,3.55+.09*wave,0,()=>{
@@ -4428,12 +4496,13 @@ document.addEventListener('pointermove',e=>{
  pointer={x:e.clientX,y:e.clientY};stamp=clock+1.75
 },{passive:true});
 let actStart=0, doubleBlink=false, glanceAt=1.1, glanceUntil=0, gx=0,gy=0;
+const hobbies=['coffee','game','scope','book','planet'];
 const micro=['stretch','inspect','balance'];
 function rest(n){act='rest';actEnd=clock+n}
 function startActivity(kind){
  if(reduce.matches)return;
  actStart=clock;act=previousAct=kind;
- actEnd=clock+({stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
+ actEnd=clock+({coffee:5.1,game:6.25,book:7.2,planet:5.2,scope:6.4,stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
 }
 // Browser-only temperament: no messages, identifiers or network requests.
 function baseline58(){
@@ -4455,7 +4524,9 @@ function tick58(dt){
  for(const k in traits)traits[k]+=(base58[k]-traits[k])*(1-Math.exp(-t/72));
  const reading=focus>clock&&box.value&&!job;
  const sleeping=act==='nap'||(act==='rest'&&app().sleep&&!reading&&!job&&clock>=eventEnd);
- const dancing=act==='dance'||act==='play',working=act==='code'||job;
+ const dancing=['dance','play','planet','game'].includes(act),working=act==='code'||job;
+ if(act==='coffee')change58({energy:1.85*t,sleepiness:-2.2*t});
+ if(act==='book'||act==='scope')change58({curiosity:-1.1*t,confidence:.6*t});
  change58({energy:t*(sleeping?1.65:dancing?-1.48:working?-.48:0),
  sleepiness:t*(sleeping?-1.85:dancing?.81:working?.22:0),
  curiosity:t*(reading?3.5:act==='inspect'?-.78:0),
@@ -4485,7 +4556,13 @@ function quietFace(){
 function chooseActivity(){
  const {energy:e,happiness:h,curiosity:c,boredom:b,mischief:m,sleepiness:z,confidence:f}=traits;
  const gentle=clock<softUntil||z>70,technical=clock<vibeEnd&&vibe==='technical';
+ const hour=new Date().getHours();
  const weights={
+ coffee:clock<softUntil||z>75?0:(100-e)*.47+(hour>=6&&hour<11?32:0),
+ book:(100-e+c)*.18+(gentle?25:0),
+ scope:c*.36+(hour>=18||hour<6?36:0),
+ game:gentle?0:(b+m+f)*e/310,
+ planet:gentle?0:(m+c)*e/208,
  nap:Math.max(1,z-25)*1.8+(app().idle?25:0),
  peek:9+c*.22,inspect:4+c*.32,stretch:8+z*.18,
  code:gentle?0:(technical?110:0)+(c+f)*e/340,
@@ -4555,6 +4632,9 @@ function resolve(){
   else if(status.reaction==='reply'&&status.replyFace){text=status.replyFace;feel=mappings[text]||'neutral';name='reply'}
   else if(status.reaction==='tap'){feel='happy';name='tap'}
   else if(act==='nap'||(act==='rest'&&(status.sleep||status.idle))){feel='sleep';name='sleep'}
+  else if(act==='coffee')feel='warm';
+  else if(act==='game'||act==='planet')feel='playful';
+  else if(act==='book'||act==='scope')feel='curious';
   else if(act==='dance')feel='happy';
   else if(act==='play')feel='playful';
   else if(act==='inspect'||act==='peek')feel='curious';
@@ -4612,6 +4692,10 @@ function mind(dt,b){
  if(clock<focus&&box.value&&aim&&!job){target=aim}
  else if(act==='code'){target={x:x+35*Math.sin(clock*4),y:y+58}}
  else if(act==='play'){target={x:x+85*Math.cos(clock*4*Math.PI/3),y:y-90}}
+ else if(act==='scope')target={x:x+63,y:y-35};
+ else if(act==='book')target={x:x+48*((clock-actStart)%2.4/1.2-1),y:y+60};
+ else if(act==='game'||act==='coffee')target={x:x+12*Math.sin(clock*5),y:y+55};
+ else if(act==='planet')target={x:x+84*Math.cos((clock-actStart)*2.42),y:y-78*Math.abs(Math.sin((clock-actStart)*2.42))};
  else if(act==='inspect')target={x:x+55,y:y+25};
  else if(act==='stretch')target={x,y:y-65};
  else if(pointer&&clock<stamp&&feel!=='sleep')target=pointer;
@@ -4626,7 +4710,7 @@ function mind(dt,b){
  return {...result,blink,glance}
 }
 window.echoidPet={traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
- activity(name){if(['dance','play','nap','code','peek',...micro].includes(name)&&!job){state(0);startActivity(name)}}};
+ activity(name){if(['dance','play','nap','code','peek',...micro,...hobbies].includes(name)&&!job){state(0);startActivity(name)}}};
 function jump(strength){
  if(mode!=='walk'||reduce.matches)return;
  mode='hop';vy=-strength;vx=dir*32;walkAfter=clock+.8;
@@ -4747,10 +4831,10 @@ function frame(ms){
    const yawn=!still&&act==='nap'&&age<1.08&&age>.18&&clock>=contactEnd;
    const sleeping=doze;
    const bump=still?0:squash*.13;
-   const tilt=still?0:turn+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+sleeping*.1;
+   const tilt=still?0:turn+(act==='book'?.08:act==='scope'?-.08:0)*progress+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+sleeping*.1;
    const lift=still?0:-Math.abs(step)*2-(dance?Math.abs(groove)*6:0)+sleeping*3+(curious?2-pulse*3.4:0);
    button.style.transform='translate3d('+(x-34+groove*6)+'px,'+(y-29.5+lift)+'px,0) rotate('+tilt+'rad) scale('+(scale*(1+bump))+','+(scale*(1-bump))+')';
-   EchoOrb.pop(ctx,t,stance,{step,stretch,inspect,wobble,doze,yawn,glance:signal.glance,feel:signal.feel,blink:signal.blink,act:act,reading:curious,side:reach,pulse,punct:clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
+   EchoOrb.pop(ctx,t,stance,{step,stretch,inspect,wobble,doze,yawn,age,progress,glance:signal.glance,feel:signal.feel,blink:signal.blink,act:act,reading:curious,side:reach,pulse,punct:clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
  }
  requestAnimationFrame(frame)
 }
