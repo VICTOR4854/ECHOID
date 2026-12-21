@@ -743,6 +743,10 @@ def routes(cfg, transport):
     async def orbit_match_page():
         return FileResponse(BASE / "orbit.html", headers={"Cache-Control": "no-cache"})
 
+    @api.get("/star-hopper")
+    async def star_hopper_page():
+        return FileResponse(BASE / "starhopper.html", headers={"Cache-Control": "no-cache"})
+
     @api.get("/health")
     async def health():
 

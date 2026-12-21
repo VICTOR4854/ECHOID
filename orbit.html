@@ -38,9 +38,12 @@ header{height:58px}header span{display:none}header strong{font-size:14px;letter-
 main{min-height:calc(100svh - 58px);padding:2px 0 12px}#stage{width:min(100vw,60svh,600px);aspect-ratio:420/660}
 .controls{left:5%;width:90%;bottom:1%}.controls button{height:clamp(36px,5svh,48px);font-size:14px}
 }
+#starlink{position:absolute;left:50%;transform:translateX(-50%);padding:10px 17px;border-radius:30px;background:#373266;border:1px solid #aa97ff70;color:white;font-weight:600}
+#starlink:hover{background:#554393}
+@media(max-width:480px){#starlink{left:46%;font-size:13px;padding:9px 11px}}
 </style></head><body>
 <canvas id="sky"></canvas>
-<header><a id="back" href="/"><svg viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Chat</a><strong>ECHOID <span>/ ARCADE</span></strong>
+<header><a id="back" href="/"><svg viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></svg>Chat</a><a id="starlink" href="/star-hopper">Star Hopper ↗</a>
 <nav><button id="audio" aria-label="Sound" aria-pressed="false" title="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="wave" d="m16 9 6 6m0-6-6 6"/></svg></button><button id="help" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.4q-2 1-2 3M12 18v.3"/></svg></button></nav></header>
 <main><div id="stage"><canvas id="game" tabindex="0" role="application" aria-label="Orbit Match. Arrow keys move. Enter selects. H for a hint."></canvas>
 <button id="pet" aria-label="Play with ECHOID"></button>
