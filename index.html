@@ -4136,7 +4136,7 @@ box.addEventListener('keydown', e => {
 })();
 </script>
 <script>
-// ECHOID 5.6 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
+// ECHOID 5.7 | one cycle = 3 s. No dependencies. Coordinates in sprite pixels.
 (function(root){
 const names=['Idle','Waiting','Building','Success','Done','Warning','Error'];
 const tau=Math.PI*2, sin=Math.sin,cos=Math.cos, clamp=x=>Math.min(1,Math.max(0,x)), ease=x=>clamp(x)**2*(3-2*clamp(x));
@@ -4146,7 +4146,9 @@ function paint(c,t,state=0,opt={}){
  if(opt.bg){c.fillStyle=opt.bg;c.fillRect(0,0,W,H)}
  const P=tau*t/3,phase=(t%3+3)%3, ink='#070709',cyan='#6ef8fa',fire='#ff7900',white='#fffef7';
  const wow=opt.joy||0, f=state===6?1:0;
- const bob=-.56*sin(P)-.08*sin(2*P), hop=state===3?Math.pow((1-cos(2*P))/2,3):0;
+ const stretch=opt.stretch||0, doze=opt.doze||0, inspect=opt.inspect||0, wobble=opt.wobble||0;
+ const breath=sin(t*1.81+.48*sin(t*.71));
+ const bob=-.26*breath-.07*sin(2*P), hop=state===3?Math.pow((1-cos(2*P))/2,3):0;
  const y=bob*(opt.feel==="sleep"?.38:.76)+.65+.7*(state>0)-hop*.92-wow*1.35;
  const r=(x,y,w,h,color=ink)=>{c.fillStyle=color;c.fillRect(x,y,w+.008,h+.008)};
  const group=(x,y,a,fn,s=1)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);fn();c.restore()};
@@ -4159,7 +4161,18 @@ function paint(c,t,state=0,opt={}){
   c.save();c.globalAlpha=.085;const w=4.7+.42*y;
   r(-w,10.2,2*w,.4);r(-w+.8,10.6,2*w-1.6,.2);c.restore();
  }
- c.translate(.14*sin(P),y);
+ c.translate(.10*sin(P),y-stretch*.93+doze*.45);
+ const h=.022*breath+.125*stretch-.065*doze;
+ c.scale(1-.55*h,1+h);
+ c.rotate(.18*wobble+.09*inspect);
+ if(stretch>.01)for(const i of [-1,1])handUp(i);
+ function handUp(i){group(i*5,-1.8,i*(2.6-2.23*stretch),()=>r(-.55,-4.8*stretch,1.1,5.2*stretch))}
+ if(inspect>.02){
+   const dx=7.6-1.8*inspect;
+   group(dx,-.44,.36,()=>{r(-.58,-.55,1.14,1.15);r(-.3,.4,.62,1.23)});
+   diamond(dx,-1.83,1.16*inspect,'#ffda70')
+ }
+ if(wobble)for(const i of [-1,1])hand(i,2.48-Math.abs(wobble)*1.3+i*wobble*.4,3.2);
  c.scale(1+.016*cos(2*P)+wow*.07,1-.014*cos(2*P)-wow*.05);
  c.rotate(.025*sin(P)+.045*(opt.lookX||0)+.055*wow);
  if(state===6){
@@ -4170,7 +4183,7 @@ function paint(c,t,state=0,opt={}){
    }
  }
  const wave=sin(2*P),beat=sin(3*P);
- const hand=(side,angle,len=2.7)=>{
+ function hand(side,angle,len=2.7){
   group(side*5.55,-.6,side*angle,()=>{r(-.49,-len,.98,len+1.3);r(-.61,-len-.4,1.22,1.1)});
   return [side*(5.55+sin(angle)*len),-.6-cos(angle)*len]
  };
@@ -4214,7 +4227,7 @@ function paint(c,t,state=0,opt={}){
    for(const side of [-1,1]){
      const ex=side*2.38;
      group(ex,0,0,()=>{
-       if(opt.blink||mood==='sleep'||mood==='calm')r(-.9,0,1.8,.38,hue);
+       if(opt.blink||mood==='sleep'||(mood==='calm'&&!opt.glance))r(-.9,0,1.8,.38,hue);
        else if(mood==='error')pixels(-1,-.9,.4,['x...x','.x.x.','..x..','.x.x.','x...x'],{x:hue});
        else if(mood==='happy')pixels(-1,-.6,.4,['.xxx.','xx.xx','x...x'],{x:hue});
        else if(mood==='warm')pixels(-1,-.6,.4,['x...x','x...x','.xxx.'],{x:hue});
@@ -4234,7 +4247,7 @@ function paint(c,t,state=0,opt={}){
        }
      });
    }
-   const mouth=({happy:['x...x','.xxx.'],playful:['....x','xxxx.'],shy:['.xxx.','x...x'],sad:['.xxx.','x...x'],warm:['x.x.x','.x.x.'],calm:['x.x.x','.x.x.'],surprised:['.xx.','x..x','.xx.'],panic:['.xxx.','x...x','xxxxx'],angry:['x.x.x','xxxxx'],curious:['x.x.x','.x.x.']})[mood];
+   const mouth=opt.yawn?['.xxx.','x...x','x...x','.xxx.']:({happy:['x...x','.xxx.'],playful:['....x','xxxx.'],shy:['.xxx.','x...x'],sad:['.xxx.','x...x'],warm:['x.x.x','.x.x.'],calm:['x.x.x','.x.x.'],surprised:['.xx.','x..x','.xx.'],panic:['.xxx.','x...x','xxxxx'],angry:['x.x.x','xxxxx'],curious:['x.x.x','.x.x.']})[mood];
    if(mouth)pixels(-mouth[0].length*.17,1.03,.34,mouth,{x:hue});
    else r(-.8,1.08,1.6,mood==='neutral'?.67:.4,hue)
  });
@@ -4414,11 +4427,13 @@ document.addEventListener('pointermove',e=>{
  if(e.pointerType==='touch')return;
  pointer={x:e.clientX,y:e.clientY};stamp=clock+1.75
 },{passive:true});
+let actStart=0, doubleBlink=false, glanceAt=1.1, glanceUntil=0, gx=0,gy=0;
+const micro=['stretch','inspect','balance'];
 function rest(n){act='rest';actEnd=clock+n}
 function startActivity(kind){
  if(reduce.matches)return;
- act=previousAct=kind;
- actEnd=clock+({play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
+ actStart=clock;act=previousAct=kind;
+ actEnd=clock+({stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
 }
 function chooseActivity(){
  const status=app(),mood=clock<vibeEnd?vibe:mappings[status.baseline];
@@ -4429,6 +4444,10 @@ function chooseActivity(){
   shy:['peek','nap'],annoyed:['code','peek','nap'],angry:['peek','nap'],
   sad:['peek','nap'],panic:['peek','nap'],technical:['code','code','peek']
  };
+ if(Math.random()<.43){
+   const picks=(['sad','panic','angry'].includes(mood)?['stretch','inspect']:micro).filter(v=>v!==previousAct);
+   return startActivity(picks[Math.floor(Math.random()*picks.length)])
+ }
  const pool=(status.idle&&clock>vibeEnd?['nap','peek','nap','code']:options[mood]||options.calm).filter(i=>i!==previousAct);
  startActivity(pool[Math.floor(Math.random()*pool.length)]||'peek')
 }
@@ -4486,7 +4505,9 @@ function resolve(){
   else if(status.sleep||act==='nap'||(status.idle&&act==='rest')){feel='sleep';name='sleep'}
   else if(act==='dance')feel='happy';
   else if(act==='play')feel='playful';
-  else if(act==='peek')feel='curious';
+  else if(act==='inspect'||act==='peek')feel='curious';
+  else if(act==='stretch')feel='warm';
+  else if(act==='balance')feel='surprised';
   else if(act==='code')feel='neutral';
   else {text=status.baseline||'-w-';feel=mappings[text]||'neutral'}
  }
@@ -4503,7 +4524,9 @@ function mind(dt,b){
  if(clock>=eventEnd&&!job)task=0;
  let result=resolve();
  if(!reduce.matches&&clock>=actEnd&&(act!=='rest'||result.breakTime)){
-   if(act==='rest')chooseActivity();else rest(random(6,14));
+   if(act==='rest')chooseActivity();
+   else if(act==='nap'&&result.breakTime&&!app().idle)startActivity('stretch');
+   else rest(random(6,14));
    result=resolve()
  }
  const {feel,name,text,style}=result;
@@ -4518,14 +4541,27 @@ function mind(dt,b){
    button.dataset.feel=feel;button.dataset.text=text;
  }
  if(button.dataset.activity!==act)button.dataset.activity=act;
- if(clock>=blinkAt){blinkAt=clock+random(2.5,6);blinkEnd=clock+.135}
+ if(clock>=blinkAt){
+   blinkEnd=clock+random(.10,.155);
+   doubleBlink=!doubleBlink&&Math.random()<.21;
+   blinkAt=clock+(doubleBlink?.29:random(2.65,6.3))
+ }
  const blink=clock<blinkEnd&&!reduce.matches&&feel!=='sleep';
  soul?.classList.toggle('blink',blink);
+ const quiet=!reduce.matches&&result.breakTime&&act==='rest'&&feel!=='sleep';
+ if(quiet&&clock>glanceAt){
+  gx=(Math.random()<.5?-1:1)*random(.55,.96);gy=random(-.7,.45);
+  glanceUntil=clock+random(.65,1.42);glanceAt=clock+random(3.3,6.9)
+ }
+ const glance=quiet&&clock<glanceUntil&&clock>=stamp;
  let target=null;
  if(clock<focus&&box.value&&aim&&!job){target=aim}
  else if(act==='code'){target={x:x+35*Math.sin(clock*4),y:y+58}}
  else if(act==='play'){target={x:x+85*Math.cos(clock*4*Math.PI/3),y:y-90}}
- else if(pointer&&clock<stamp)target=pointer;
+ else if(act==='inspect')target={x:x+55,y:y+25};
+ else if(act==='stretch')target={x,y:y-65};
+ else if(pointer&&clock<stamp&&feel!=='sleep')target=pointer;
+ else if(glance)target={x:x+36*gx,y:y+38*gy};
  if(target){
   const dx=target.x-x,dy=target.y-y;
   targetX=clamp(dx/Math.max(36,Math.abs(dy)*.65),-1,1);
@@ -4533,10 +4569,10 @@ function mind(dt,b){
   if(name==='typing')targetY=.98;
  }else{targetX=act==='peek'?Math.sin((actEnd-clock)*2.4):0;targetY=act==='peek'?-.72:0}
  eyeX+=(targetX-eyeX)*(1-Math.exp(-dt*11));eyeY+=(targetY-eyeY)*(1-Math.exp(-dt*11));
- return {...result,blink}
+ return {...result,blink,glance}
 }
 window.echoidPet={state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
- activity(name){if(['dance','play','nap','code','peek'].includes(name)&&!job){state(0);startActivity(name)}}};
+ activity(name){if(['dance','play','nap','code','peek',...micro].includes(name)&&!job){state(0);startActivity(name)}}};
 function jump(strength){
  if(mode!=='walk'||reduce.matches)return;
  mode='hop';vy=-strength;vx=dir*32;walkAfter=clock+.8;
@@ -4648,12 +4684,19 @@ function frame(ms){
    const pulse=curious&&!still?clamp(1-(clock-lastInput)/.29,0,1):0;
    const reach=curious&&aim.x<x?-1:1;
    if(dance)step=.76*groove;
-   const sleeping=act==='nap'||signal.feel==='sleep';
+   const age=clock-actStart;
+   const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
+   const progress=still?0:smooth(age/.68)*smooth((actEnd-clock)/.69);
+   const stretch=act==='stretch'?progress:0,inspect=act==='inspect'?progress:0;
+   const wobble=act==='balance'?progress*Math.sin(age*8.5)*1.29:0;
+   const doze=act==='nap'?progress:signal.feel==='sleep'?1:0;
+   const yawn=!still&&act==='nap'&&age<1.08&&age>.18&&clock>=contactEnd;
+   const sleeping=doze;
    const bump=still?0:squash*.13;
-   const tilt=still?0:turn+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+(sleeping?.1:0);
-   const lift=still?0:-Math.abs(step)*2-(dance?Math.abs(groove)*6:0)+(sleeping?3:0)+(curious?2-pulse*3.4:0);
+   const tilt=still?0:turn+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+sleeping*.1;
+   const lift=still?0:-Math.abs(step)*2-(dance?Math.abs(groove)*6:0)+sleeping*3+(curious?2-pulse*3.4:0);
    button.style.transform='translate3d('+(x-34+groove*6)+'px,'+(y-29.5+lift)+'px,0) rotate('+tilt+'rad) scale('+(scale*(1+bump))+','+(scale*(1-bump))+')';
-   EchoOrb.pop(ctx,t,stance,{step,feel:signal.feel,blink:signal.blink,act:act,reading:curious,side:reach,pulse,punct:clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
+   EchoOrb.pop(ctx,t,stance,{step,stretch,inspect,wobble,doze,yawn,glance:signal.glance,feel:signal.feel,blink:signal.blink,act:act,reading:curious,side:reach,pulse,punct:clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
  }
  requestAnimationFrame(frame)
 }
