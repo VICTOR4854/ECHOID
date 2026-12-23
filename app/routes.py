@@ -747,6 +747,10 @@ def routes(cfg, transport):
     async def star_hopper_page():
         return FileResponse(BASE / "starhopper.html", headers={"Cache-Control": "no-cache"})
 
+    @api.get("/starfall")
+    async def starfall_isles():
+        return FileResponse(BASE / "starfall.html", headers={"Cache-Control": "no-cache"})
+
     @api.get("/health")
     async def health():
 
