@@ -1013,7 +1013,7 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
 
     </button>
 
-  </div>
+  <button id="quick-toggle" type="button" role="switch" aria-checked="false"><i aria-hidden="true"></i>Desktop Assistant</button></div><output id="quick-status" role="status"></output>
 
   <div id="meaningState" role="status"></div>
 
@@ -4646,8 +4646,14 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)'),clamp=(n,l,h)=>Math.
 let x=0,y=0,vx=0,vy=0,clock=0,prev=0,scale=1,walk=0,dir=1,stance=0,until=0,next=0,walkAfter=0;
 let mode='walk',drag=null,flight=0,squash=0,turn=0,look=0,focus=0,job=0;
 let poseStart=0,railX,railY,lastRail,canSee;
+const desktop=!!window.perch;
+let floorY=null,goal=null,nextWalk=9,sitting=false,seat=0,remote=false;
 function bounds(){
  const a=rail.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+ if(desktop){
+  scale=1;
+  return {l:46,r:vw-46,y:clamp(floorY??vh-36,54,vh-36),w:vw,h:vh,visible:true}
+ }
  scale=vw<=500||vh<=740?.82:1;
  const padding=Math.min(a.width*.34,44*scale);
  return {l:a.left+padding,r:a.right-padding,y:a.top-30*scale,w:vw,h:vh,visible:a.width>0&&a.top>38&&a.top<vh+16};
@@ -4679,6 +4685,7 @@ const cues61={sweep:2.5,lens:3.3,wave:2.25,dizzy:2.65,nervous:1.4,charge:4.5,pai
 const mood61={sweep:'neutral',lens:'curious',wave:'happy',dizzy:'surprised',nervous:'panic',charge:'sleep',paint:'neutral',rush:'panic',erase:'surprised'};
 let media61='',edit61='',until61=0,keys61=[],flings61=[],away61=null,lastHover61=-10;
 function cue61(kind){
+ if(remote)window.echoCue?.(kind);
  if(kind==='cancel'){if(act==='lens'&&!job)rest(5);return}
  if(kind==='vision'||kind==='generate'){
   event55(1, 'curious',Infinity);media61=kind==='vision'?'lens':'paint';return
@@ -4711,6 +4718,7 @@ function follow(e){
    }
  }
 
+ if(remote&&e.type==='input'&&!e.isComposing)window.echoTyping?.(edit61||'yes');
  if(box.readOnly||!box.value||job){focus=0;aim=null;return}
  focus=clock+2.65;contactEnd=eventEnd=0;task=0;
  if(e.type==='input'||e.type==='compositionupdate'){
@@ -4746,7 +4754,7 @@ function startActivity(kind){
  }
  actEnd=clock+({scholar:5.9,artist:5.2,trickster:4.7,owl:5.5,dreamer:5.2,coffee:5.1,game:6.25,book:7.2,planet:5.2,scope:6.4,stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
 }
-// Browser-only temperament: no messages, identifiers or network requests.
+// Local temperament: no messages, identifiers or network requests.
 function baseline58(){
  const d=new Date(),h=d.getHours()+d.getMinutes()/60;
  const day=(1+Math.cos((h-14)*Math.PI/12))/2;
@@ -4836,7 +4844,7 @@ function save62(){
  saveAt62=clock+15
 }
 function learn62(key,amount){
- if(!enabled62||document.hidden)return;
+ if(remote||!enabled62||document.hidden)return;
  fade62(Date.now());
  if(key)habits62[key]=Math.min(100,habits62[key]+amount);
  const now=Date.now();
@@ -4932,17 +4940,34 @@ function quietFace(){
  if(traits.confidence<38)return 'shy';
  return ''
 }
+const recentActs=[]
+let sitUntil=0,afterAct='',chainAt=0
+function automatic(kind){
+ recentActs.unshift(kind);recentActs.length=Math.min(4,recentActs.length)
+ afterAct=''
+ if(kind==='sit'){
+   sitUntil=clock+random(5,11);goal=null;rest(sitUntil-clock);return
+ }
+ if(kind==='stroll'){
+   nextWalk=clock-.01;rest(4);return
+ }
+ const next={coffee:'code',code:'stretch',book:'dreamer',scope:'planet',game:'dance',nap:'stretch',play:'balance',inspect:'artist'}
+ if(next[kind]&&!recentActs.includes(next[kind])&&Math.random()<.39){
+  afterAct=next[kind];chainAt=clock
+ }
+ startActivity(kind)
+}
 function chooseActivity(){
  const {energy:e,happiness:h,curiosity:c,boredom:b,mischief:m,sleepiness:z,confidence:f}=traits;
  const gentle=clock<softUntil||(z>70&&!nightOwl62()),technical=clock<vibeEnd&&vibe==='technical';
  const hour=new Date().getHours();
  if(!gentle&&!technical&&clock>=cool60&&clock>=eventEnd&&!document.hidden){
   // Leave plenty of quiet time between events.
-  if(clock>eclipse60&&Math.random()<.07){startActivity('eclipse');return}
+  if(!recentActs.includes("eclipse")&&clock>eclipse60&&Math.random()<.07){automatic('eclipse');return}
   if(Math.random()<.22+c*.0016){
    const items=['gravity','meteor',m>42?'gulp':'gravity',e>47?'portal':'meteor'];
-   const choices=items.filter(k=>k!==previousAct);
-   startActivity(choices[Math.floor(Math.random()*choices.length)]);return
+   const choices=items.filter(k=>k!==previousAct&&!recentActs.includes(k));
+   if(choices.length){automatic(choices[Math.floor(Math.random()*choices.length)]);return}
   }
  }
  const weights={
@@ -4959,13 +4984,21 @@ function chooseActivity(){
  play:gentle?0:(m+b)*e/125,
  dance:gentle?0:Math.max(0,h-42)*e*f/3100
  };
- tune63(weights,gentle,hour);weights[previousAct]=0;
+ tune63(weights,gentle,hour);
+ if(desktop&&!sitting){
+  weights.sit=gentle?70:40
+  weights.stroll=gentle||quietFace()==='sleep'?0:44
+ }
+ if(!gentle){weights.dance+=15;weights.paint+=9;weights.play+=12;weights.code+=13}
+ for(const k of recentActs)weights[k]=0
+ weights[previousAct]=0;
  let roll=Math.random()*Object.values(weights).reduce((a,b)=>a+b,0);
- for(const [kind,w] of Object.entries(weights))if((roll-=w)<0){startActivity(kind);return}
- startActivity('peek')
+ for(const [kind,w] of Object.entries(weights))if((roll-=w)<0){automatic(kind);return}
+ automatic('peek')
 }
 function pose(i){if(i!==stance){stance=i;poseStart=clock}button.dataset.pose=EchoOrb.names[i]}
 function event55(i,mood,seconds,text=''){
+ sitUntil=0;goal=null;afterAct='';
  media61=edit61='';until61=0;keys61=[];
  job=i===1||i===2?i:0; task=i;feeling=mood;glyph=text;
  eventEnd=clock+seconds;focus=0;contactEnd=0;rest(seconds===Infinity?3:seconds+random(3,6));
@@ -4999,8 +5032,14 @@ function answer(text,mood,faceText){
  const technical=/```|\b(python|javascript|html|css|function|debug|code|uvicorn|fastapi|nginx|programming)\b|代码|编程|pengaturcaraan/i.test(s);
  vibe=technical&&!['sad','panic','angry'].includes(kind)?'technical':kind;
  const reflective=/\b(astronomy|galax(?:y|ies)|constellations?|stargazing|black holes?|cosmos|universe|poetry|poems?|philosophy|galaksi|alam semesta|falsafah|puisi)\b|星空|宇宙|黑洞|哲学|诗歌/iu.test(s);
+ const duration=clamp(3.6+s.length/90,3.7,7.5);
+ window.echoReaction?.([kind,role,+technical,+reflective,Math.round(duration*10),Object.keys(mappings).indexOf(exact)].join(','));
+ respondTo(kind,role,technical,reflective,duration,exact)
+}
+function respondTo(kind,role,technical,reflective,duration,exact){
+ vibe=technical&&!['sad','panic','angry'].includes(kind)?'technical':kind;
  vibeEnd=clock+42;react58(kind,technical);learn62(technical?'coding':reflective?'reflection':null,13);
- event55(role,kind,clamp(3.6+s.length/90,3.7,7.5),exact);
+ event55(role,kind,duration,exact);
  if(!role&&vibe==='technical'&&!reduce.matches){startActivity('code');actEnd=eventEnd}
 
 }
@@ -5031,7 +5070,7 @@ function resolve(){
   else if((status.reaction==='curious'||look)&&act==='rest'){feel='curious';name='curious'}
   else if(status.reaction==='reply'&&status.replyFace){text=status.replyFace;feel=mappings[text]||'neutral';name='reply'}
   else if(status.reaction==='tap'){feel='happy';name='tap'}
-  else if(act==='nap'||(act==='rest'&&(status.sleep||(status.idle&&!nightOwl62())))){feel='sleep';name='sleep'}
+  else if(act==='nap'||(act==='rest'&&(status.sleep||(status.idle&&traits.sleepiness>56&&!nightOwl62())))){feel='sleep';name='sleep'}
   else if(act==='gulp')feel=clock-actStart<1.22?'warm':clock-actStart<2.45?'surprised':'shy';
   else if(act==='meteor')feel=clock-actStart<1.76?'curious':'happy';
   else if(act==='portal')feel='playful';
@@ -5079,9 +5118,14 @@ function mind(dt,b){
  tick58(dt);
  if(app().cooling&&act!=='rest'&&!Object.hasOwn(cues61,act))rest(5);
  if(clock>=eventEnd&&!job)task=0;
+ if(goal!==null&&(app().sleep||quietFace()==='sleep'||sitting||reduce.matches))goal=null;
  let result=resolve();
  if(!reduce.matches&&clock>=actEnd&&(act!=='rest'||result.breakTime)){
-   if(act==='rest')chooseActivity();
+   if(act==='rest'&&goal===null)chooseActivity();
+   else if(act==='rest')rest(1);
+   else if(afterAct&&chainAt===actStart&&result.breakTime&&clock>=softUntil&&!app().sleep){
+    const next=afterAct;afterAct='';recentActs.unshift(next);recentActs.length=Math.min(4,recentActs.length);startActivity(next)
+   }
    else if(act==='nap'&&result.breakTime&&!app().idle)startActivity('stretch');
    else rest(clamp(random(7,14)+(traits.sleepiness-traits.boredom)*.055,4.5,17));
    result=resolve()
@@ -5199,13 +5243,58 @@ if(controls62){
   toggle.textContent=enabled62?'Pause learning':'Resume learning';
   panel.querySelector('.scores').hidden=!enabled62;
   for(const k in rows){const v=Math.round(habits62[k]);rows[k].querySelector('progress').value=v;rows[k].querySelector('output').textContent=v}
-  status.textContent=!permanent62?'Storage unavailable. Changes may not persist.':enabled62?'This browser saves scores, mood and timestamps, not chat text or photos. Anyone using this browser profile shares these habits.':'Paused. Saved habits stay on this browser but aren’t used or updated. Reset to erase them.'
+  status.textContent=!permanent62?'Storage unavailable. Changes may not persist.':enabled62?'Habits and mood sync with the local desktop helper while connected. No chat text or photos. Anyone using this browser profile shares these habits.':'Paused. Saved habits stay on this browser but aren’t used or updated. Reset to erase them.'
  };
  open.onclick=()=>{repaint62();panel.showModal()};
- toggle.onclick=()=>enable62(!enabled62);
- reset.onclick=()=>{if(confirm('Reset mascot habits and mood? Your chats and saved memories will not change.'))reset62()};
+ toggle.onclick=()=>window.echoidPet.enableHabits(!enabled62);
+ reset.onclick=()=>{if(confirm('Reset mascot habits and mood? Your chats and saved memories will not change.'))window.echoidPet.resetHabits()};
  repaint62()
 }
+let lastMirror=0;
+window.echoidSync={
+ snapshot(){
+  return {on:enabled62,feel:button.dataset.feel||'calm',face:[...new Set([...Object.values(symbols),...Object.keys(mappings)])].indexOf(button.dataset.text),
+    ...(enabled62?{h:{...habits62},m:{...traits},night:lastNight62,at:stamp62}:{})}
+ },
+ apply(v,mirror=false){
+  if(!v||typeof v.on!=='boolean')return;
+  remote=mirror;
+  enable62(v.on);
+  if(v.on){
+   for(const [dst,src] of [[habits62,v.h],[traits,v.m]])for(const k of Object.keys(dst))
+    if(Number.isFinite(src?.[k]))dst[k]=clamp(src[k],0,100);
+   lastNight62=clamp(Number(v.night)||0,0,Date.now());
+   stamp62=Date.now();base58=rhythm62();
+   if(!mirror||Date.now()-lastMirror>5000){save62();lastMirror=Date.now()}
+  }
+  const f=Object.hasOwn(symbols,v.feel)?v.feel:'calm';
+  const text=[...new Set([...Object.values(symbols),...Object.keys(mappings)])][v.face]||symbols[f];
+  if(mirror&&soul){
+   soul.dataset.state=f==='sleep'?'sleep':'awake';soul.dataset.text=text;
+   [...text].forEach((c,i)=>{if(soul.children[i])soul.children[i].textContent=c})
+  }else if(!mirror){previous='';event55(0,f,1.4,text)}
+  repaint62()
+ },
+ resume(){remote=false;previous='';save62()},
+ typing(t){
+  if(job)return;
+  wake62();
+  if(clock-lastInput>1.2)change58({curiosity:10,boredom:-10});
+  lastInput=clock;
+  if(t==='yes')event55(0,'curious',2.65,'OwO');
+  else{rest(5);eventEnd=contactEnd=0;task=0;edit61=t;until61=clock+(t==='erase'?1.05:.72)}
+ },
+ reaction(payload){
+  const [kind,r,t,f,d,i]=payload.split(',');
+  if(Object.hasOwn(symbols,kind))respondTo(kind,+r,!!+t,!!+f,clamp(+d/10,3.7,7.5),Object.keys(mappings)[+i]||'')
+ },
+ move(action){
+  if(!desktop||drag)return;
+  sitUntil=0;sitting=action==='sit';goal=null;nextWalk=clock+(action==='walk'?0:18);
+  if(action==='dock'){floorY=null;x=bounds().r-92;dock(bounds())}
+  if(!job)rest(6)
+ }
+};
 window.echoidPet={checkin64(hint){
  const feel=({sleepy:'sleep',quiet:'warm',upbeat:'happy',playful:'playful',curious:'curious'})[hint]||'warm';
  event55(0,feel,4.5,symbols[feel]);return symbols[feel]
@@ -5237,7 +5326,7 @@ button.onpointerdown=e=>{
 button.onpointermove=e=>{
  if(!drag||e.pointerId!==drag.id)return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<5)return;
- if(!drag.moved){vx=vy=0}drag.moved=true;
+ if(!drag.moved){sitUntil=0;goal=null;seat=0;vx=vy=0}drag.moved=true;
  const dt=Math.max(8,e.timeStamp-drag.time)/1000,xx=e.clientX-drag.ox,yy=e.clientY-drag.oy;
  vx=.35*vx+.65*(xx-x)/dt;vy=.35*vy+.65*(yy-y)/dt;
  x=xx;y=yy;drag.time=e.timeStamp;contain(bounds());
@@ -5248,6 +5337,9 @@ function release(e){
  if(button.hasPointerCapture(d.id))button.releasePointerCapture(d.id);
  if(e.type==='pointerup'&&!d.moved){tap();return}
  const b=bounds();
+ if(desktop&&d.moved&&(reduce.matches||e.timeStamp-d.time>75||Math.hypot(vx,vy)<450)){
+  floorY=y;goal=null;nextWalk=clock+12;dock(bounds());return
+ }
  if(reduce.matches){dock(b);return}
  if(e.type!=='pointerup'||e.timeStamp-d.time>110){vx=vy=0}
  if(Math.hypot(vx,vy)<105){home(b);return}
@@ -5269,8 +5361,9 @@ button.onkeydown=e=>{
 };
 
 function frame(ms){
+ if(remote){prev=ms;requestAnimationFrame(frame);return}
  const b=bounds(),dt=Math.max(0,Math.min((ms-prev)/1000,.04));prev=ms;clock+=dt;
- if(!lastRail){x=b.l+.28*(b.r-b.l);y=b.y;}
+ if(!lastRail){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
  if(mode==='walk'&&lastRail){
    const k=(x-lastRail.l)/Math.max(1,lastRail.r-lastRail.l);
    x=b.l+k*(b.r-b.l);
@@ -5295,6 +5388,20 @@ function frame(ms){
  let step=0;
  if(mode==='walk'){
    y=b.y;
+   if(desktop){
+    const free=clock>=sitUntil&&!reduce.matches&&!job&&!look&&!sitting&&signal.breakTime&&act==='rest'&&signal.feel!=='sleep';
+    if(free&&clock>nextWalk&&goal===null){
+     goal=clamp(x+(x>b.r-90?-1:x<b.l+90?1:Math.random()<.5?-1:1)*random(68,200),b.l,b.r);
+     nextWalk=clock+random(19,46)
+    }
+    if(free&&goal!==null){
+     goal=clamp(goal,b.l,b.r);
+     const diff=goal-x;
+     if(Math.abs(diff)<1)goal=null;
+     else{dir=Math.sign(diff);x+=dir*dt*Math.min(77,Math.abs(diff)*6);walk+=dt*11;step=.8*Math.sin(walk)}
+    }
+    seat+=(((sitting||clock<sitUntil)&&act==='rest'&&!job?1:0)-seat)*(reduce.matches?1:1-Math.exp(-12*dt))
+   }
    if(!reduce.matches && clock>walkAfter && signal.name==='typing' && aim){
      // Walk only to catch up with a moving caret. Stay just beside it.
      if(aim.x<b.l+18*scale)side=-1;
@@ -5349,7 +5456,7 @@ function frame(ms){
    const bump=still?0:squash*.13;
    const tilt=still?0:turn+(signal.scene==='dizzy'?.22*Math.sin(6*t)*progress:signal.scene==='erase'?-.18:signal.scene==='rush'?.14*dir:0)+(act==='book'?.08:act==='scope'?-.08:0)*progress+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+sleeping*.1;
    const lift=still?0:-Math.abs(step)*2-(dance?Math.abs(groove)*6:0)+sleeping*3+(curious?2-pulse*3.4:0);
-   button.style.transform='translate3d('+(x-34+groove*6)+'px,'+(y-29.5+lift)+'px,0) rotate('+tilt+'rad) scale('+(scale*(1+bump))+','+(scale*(1-bump))+')';
+   button.style.transform='translate3d('+(x-34+groove*6)+'px,'+(y-29.5+lift+seat*5)+'px,0) rotate('+tilt+'rad) scale('+(scale*(1+bump))+','+(scale*(1-bump-seat*.17))+')';
    const fade=still||!Object.hasOwn(cues61,act)?1:smooth(age/.16)*smooth((actEnd-clock)/.22);
    EchoOrb.pop(ctx,t,stance,{scene:signal.scene,fade,step,stretch,inspect,wobble,doze,yawn,age,progress,still,orbit:still?.32:orbit60,glint,strain:still?0:strain60,angle:Math.atan2(vy,vx)-tilt,glance:signal.glance,feel:signal.feel,blink:signal.blink,act:act,reading:curious,side:reach,pulse,punct:!signal.scene&&clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
  }
@@ -5357,6 +5464,7 @@ function frame(ms){
 }
 requestAnimationFrame(frame);
 })();
+
 
 </script>
 <script>
@@ -5501,5 +5609,253 @@ if(root.classList.contains('echo-arriving')){
 }
 })();
 </script>
+
+
+
+
+<!-- ECHOID taskbar 1.3 -->
+<style>
+#echoEntry .switches{column-gap:clamp(8px,1.6vw,20px);row-gap:0}
+#echoEntry .switches button{gap:6px}
+#echoEntry #quick-toggle[aria-checked=true] i{background:#ff7a00;box-shadow:0 0 14px #ff7a0044}
+#quick-status{display:block;font:11px/1.4 monospace;color:#92dbe2;text-align:center;letter-spacing:.4px}
+#quick-status:empty{display:none}
+html[data-perched] #orb54{visibility:hidden!important;pointer-events:none!important}
+@media(max-width:480px){#echoEntry .switches button{font-size:11px;min-height:33px;padding:0 2px}}
+</style>
+<script>
+/* ECHOID • paired event horizons. The sprite is sampled from its live canvas. */
+(()=>{
+const limit=x=>Math.max(0,Math.min(1,x)),smooth=x=>(x=limit(x),x*x*(3-2*x))
+const tau=2*Math.PI,cyan='#72eaff',ember='#ff831b',white='#fff7df'
+const duration=1340,slots=new Map()
+function pose(ms,enter){
+ const t=enter?ms-525:ms
+ const open=enter?smooth(t/189)*(1-smooth((t-418)/304)):smooth(t/234)*(1-smooth((t-552)/230))
+ const p=enter?1-(1-limit((t-140)/479))**2.5:limit((t-126)/516)**2.05
+ const pull=enter?1-p:p
+ const kick=enter?Math.sin(limit((t-619)/185)*Math.PI)*5:Math.sin(limit(t/180)*Math.PI)*5
+ return {open,pull,kick,phase:t,show:enter?t>140:t<642,flash:Math.exp(-(((ms-657)/66)**2))}
+}
+function draw(c,x,y,p,ms,enter){
+ const {open:o,phase:t,flash}=p
+ if(o<.001)return
+ c.save();c.translate(x,y);c.rotate(-.34);c.scale(o,o)
+ const glow=(r,color,a)=>{
+ const g=c.createRadialGradient(0,0,0,0,0,r)
+ g.addColorStop(0,color);g.addColorStop(.48,color+'82');g.addColorStop(1,color+'00')
+ c.globalAlpha=a;c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2)
+ }
+ glow(80,'#367eb4',.43)
+ c.globalAlpha=1
+ c.fillStyle='#020307';c.beginPath();c.arc(0,0,31,0,tau);c.fill()
+ c.globalCompositeOperation='lighter'
+ const spin=ms*.009*(enter?-1:1)
+ for(let j=0;j<26;j++){
+ const col=j%5===0?white:j%3?cyan:ember
+ const a=spin*(.54+(j%6)*.128)+j*2.39996
+ const radius=28+(j%8)*1.5
+ c.strokeStyle=col;c.lineCap='round';c.globalAlpha=(.16+.34*(j%3===0))*o
+ c.lineWidth=j%4?.8:1.55
+ c.beginPath()
+ for(let i=0;i<=30;i++){
+ const u=i/30,angle=a+u*(1.15+(j%4)*.49),r=radius+(enter?1:-1)*u*6
+ c.lineTo(Math.cos(angle)*r*1.05,Math.sin(angle)*r*.9)
+ }
+ c.stroke()
+ }
+ c.strokeStyle='#ff9937';c.lineWidth=1.6;c.globalAlpha=.84;c.shadowBlur=7;c.shadowColor=ember
+ c.beginPath();c.ellipse(0,0,60,11,0,Math.PI,tau);c.stroke()
+ c.globalCompositeOperation='source-over'
+ c.fillStyle='#010207';c.shadowBlur=0;c.globalAlpha=1;c.beginPath();c.arc(0,0,24,0,tau);c.fill()
+ c.globalCompositeOperation='lighter'
+ const g=c.createLinearGradient(-28,0,28,0);g.addColorStop(0,cyan);g.addColorStop(.5,white);g.addColorStop(1,ember)
+ c.strokeStyle=g;c.shadowColor=cyan;c.shadowBlur=7;c.lineWidth=1.3
+ c.beginPath();c.arc(0,0,24,0,tau);c.stroke()
+ c.shadowColor=ember;c.lineWidth=1.9;c.beginPath();c.ellipse(0,0,60,11,0,0,Math.PI);c.stroke()
+ c.shadowBlur=0
+ for(let i=0;i<34;i++){
+ const u=(i*.618+ms*.0016)%1,angle=i*5+spin*.47+u*1.7,r=41+u*31
+ c.globalAlpha=Math.sin(Math.PI*u)*o*.8;c.fillStyle=i%3?cyan:ember
+ const size=i%4?1.2:2.2;c.fillRect(r*Math.cos(angle),r*Math.sin(angle)*.72,size,size)
+ }
+ if(flash>.005){glow(41,white,flash*.9);c.globalAlpha=flash;c.fillStyle=white;c.fillRect(-40,-.6,80,1.2)}
+ c.restore()
+}
+function layer(){
+ const el=document.createElement('canvas'),d=Math.min(2,window.devicePixelRatio||1)
+ el.width=el.height=Math.ceil(360*d)
+ Object.assign(el.style,{width:'360px',height:'360px',position:'fixed',pointerEvents:'none',zIndex:'2147483646',margin:'0',padding:'0',maxWidth:'none',maxHeight:'none',background:'transparent'})
+ el.setAttribute('aria-hidden','true');document.body.append(el)
+ const c=el.getContext('2d');c.scale(d,d);return {c,el}
+}
+function paint(layer,orb,enter,ms){
+ const {c,el}=layer,src=orb.querySelector('canvas'),b=src.getBoundingClientRect()
+ const cx=b.left+b.width/2,cy=b.top+b.height/2
+ el.style.left=(cx-180)+'px';el.style.top=(cy-180)+'px'
+ c.clearRect(0,0,360,360)
+ const p=pose(ms,enter),q=p.pull
+ const dir=cx+126<innerWidth?1:-1
+ const dx=dir*Math.min(69,innerWidth*.2),dy=cy>110?-45:46
+ layer.px=180+dx;layer.py=180+dy
+ draw(c,180+dx,180+dy,p,ms,enter)
+ if(!p.show)return
+ const curve=Math.sin(q*Math.PI)
+ const x=180+dx*q+dir*curve*14,y=180+dy*q+curve*18-p.kick
+ const s=1-q
+ if(curve>0){
+ for(let i=0;i<24;i++){
+ const f=(ms/310+i*.618)%1,v=(enter?q*(1-f):q+(1-q)*f)
+ const a=i*2.4+f*5,r=Math.sin(f*Math.PI)*(7+(i%8))
+ const px=180+dx*v+dir*Math.sin(v*Math.PI)*14+Math.cos(a)*r
+ const py=180+dy*v+Math.sin(v*Math.PI)*18+Math.sin(a)*r
+ c.fillStyle=i%4===0?white:i%2?cyan:ember
+ c.globalAlpha=curve*Math.sin(Math.PI*f);const sz=i%3+2;c.fillRect(Math.round(px),Math.round(py),sz,sz)
+ }
+ c.globalAlpha=1
+ }
+ c.save();c.translate(x,y);c.rotate(dir*(-.52*q+.18*curve))
+ c.scale(s*(1+.45*curve),s*(1-.4*curve))
+ c.imageSmoothingEnabled=false;c.drawImage(src,-b.width/2,-b.height/2,b.width,b.height);c.restore()
+}
+function play(orb,enter,start,done,swap){
+ const old=slots.get(orb);if(old)old()
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const layers=reduced?[]:swap?[layer(),layer()]:[layer()]
+ let frame,changed=false,settled=false,timer
+ const previous=orb.style.getPropertyValue('visibility'),priority=orb.style.getPropertyPriority('visibility')
+ orb.style.setProperty('visibility','hidden','important')
+ function end(cancel=false){
+ if(settled)return
+ settled=true;clearTimeout(timer);cancelAnimationFrame(frame)
+ for(const l of layers)l.el.remove()
+ slots.delete(orb)
+ if(previous)orb.style.setProperty('visibility',previous,priority);else orb.style.removeProperty('visibility')
+ if(!cancel){if(swap&&!changed)swap();done?.()}
+ }
+ function step(){
+ const t=Date.now()-start
+ if(t>=duration||reduced&&t>=0)return end()
+ if(!reduced){
+ if(swap){
+ if(!changed){
+ paint(layers[0],orb,false,Math.min(650,t))
+ if(t>=643){changed=true;swap()}
+ }else{
+ const c=layers[0].c;c.clearRect(0,0,360,360)
+ draw(c,layers[0].px,layers[0].py,pose(t,false),t,false)
+ paint(layers[1],orb,true,t)
+ }
+ }else paint(layers[0],orb,enter,t)
+ }
+ frame=requestAnimationFrame(step)
+ }
+ slots.set(orb,()=>end(true))
+ timer=setTimeout(()=>end(),Math.max(0,start+duration-Date.now())+100)
+ step()
+}
+window.EchoPortal={play,pose,duration,cancel:orb=>slots.get(orb)?.()}
+})()
+;
+(()=>{
+'use strict'
+const toggle=document.getElementById('quick-toggle'),note=document.getElementById('quick-status')
+const root=document.documentElement,key='echoid-perch-active'
+let epoch=0,mode='off',delay,ticket,seq=0
+const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
+function memory(on){try{if(on)localStorage.setItem(key,'1');else localStorage.removeItem(key)}catch{}}
+async function send(route,cue=''){
+ const headers={'X-Launch':ticket}
+ if(mode==='pending'&&route==='check')headers['X-Seed']=JSON.stringify(echoidSync.snapshot())
+ if(cue)headers['X-Cue']=cue
+ const r=await fetch('http://127.0.0.1:49653/'+route,{method:'POST',headers,signal:AbortSignal.timeout(1800),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'})
+ if(!r.ok)throw Error()
+ return r.json()
+}
+function move(on,at){
+ const orb=document.getElementById('orb54')
+ const token=++seq
+ if(!orb){root.toggleAttribute('data-perched',on);return}
+ const now=Date.now()
+ if(!Number.isFinite(at)||at===0||Math.abs(at-now)>1500)at=on?now:now-520
+ toggle.disabled=true
+ EchoPortal.play(orb,!on,at,()=>{
+ if(token!==seq)return
+ root.toggleAttribute('data-perched',on)
+ toggle.disabled=false
+ })
+}
+function reset(message,at){
+ ++epoch;clearTimeout(delay)
+ if(mode==='on'){echoidSync.resume();move(false,at)}
+ memory(false);mode='off';toggle.setAttribute('aria-checked','false');note.textContent=message
+}
+async function poll(n,deadline){
+ let state,at,snapshot
+ try{({state,at,snapshot}=await send('check'))}catch{}
+ if(n!==epoch)return
+ if(snapshot&&(mode==='on'||state==='landed'))echoidSync.apply(snapshot,state==='landed')
+ if(state==='landed'){misses=0;
+ if(mode!=='on'){move(true,at);toggle.setAttribute('aria-checked','true');memory(true)}
+ mode='on';if(!cool||Date.now()-lastCool>3500){cooling();lastCool=Date.now()}note.textContent='';delay=setTimeout(()=>poll(n,0),315);return
+ }
+ if(deadline&&Date.now()<deadline){delay=setTimeout(()=>poll(n,deadline),state==='jumping'?70:400);return}
+ if(!state&&mode==='on'){note.textContent='Checking desktop…';delay=setTimeout(()=>poll(n,0),4000);if(++misses>=3)reset('Desktop unavailable.');return}
+ reset(deadline?'Open the Windows helper and allow the local connection in Edge.':'',at)
+}
+let misses=0
+async function back(){
+ ++epoch;clearTimeout(delay)
+ let result
+ try{result=await send('return')}catch{}
+ if(result?.snapshot)echoidSync.apply(result.snapshot)
+ reset('',result?.at)
+}
+toggle.onclick=()=>{
+ if(mode!=='off')return back()
+ if(!['https://echoid-o9k6.onrender.com','http://127.0.0.1:49654','http://localhost:8000','http://127.0.0.1:8000'].includes(location.origin)){note.textContent='Use the website on Render or localhost:8000.';return}
+ mode='pending';misses=0;ticket=id();const n=++epoch
+ note.textContent='Opening Pixel ECHOID…'
+ location.href='echoid-perch://jump?id='+ticket
+ delay=setTimeout(()=>poll(n,Date.now()+22000),450)
+}
+function restore(){
+ if(mode!=='off')return
+ try{if(localStorage.getItem(key)==='1'){ticket=id();poll(++epoch,0)}}catch{}
+}
+addEventListener('storage',e=>{if(e.key===key&&e.newValue)restore()})
+restore()
+function cue(s){if(mode==='on')send('cue',s).catch(()=>{})}
+window.echoCue=name=>cue('cue:'+name)
+window.echoReaction=packet=>cue('reaction:'+packet)
+const pet=window.echoidPet
+if(pet){
+ for(const method of ['state','resetHabits','tap','activity','checkin64','enableHabits']){
+ const fn=pet[method]
+ if(typeof fn!=='function')continue
+ pet[method]=function(...args){
+ const result=fn.apply(this,args)
+ if(method==='resetHabits')cue('reset:yes')
+ else if(method==='tap')cue('tap:yes')
+ else if(method==='activity')cue('actWeb:'+args[0])
+ else if(method==='enableHabits')cue('habits:'+(args[0]?'on':'off'))
+ else if(typeof args[0]==='string'&&/^[A-Za-z]{1,14}$/.test(args[0]))cue(({checkin64:'feel',state:'state',cue:'cue'})[method]+':'+args[0])
+ return result
+ }
+ }
+}
+let last=0,lastKind='',cool=false,lastCool=0
+window.echoTyping=t=>{if(lastKind!==t||Date.now()-last>530){lastKind=t;last=Date.now();cue('typing:'+t)}}
+function cooling(){
+ const yes=!!window.orbClock55?.().cooling
+ if(yes||cool)cue('cool:'+(yes?'on':'off'))
+ cool=yes
+}
+})()
+</script>
+
+
+
+
 </body>
 </html>
