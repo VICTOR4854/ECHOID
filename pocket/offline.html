@@ -521,7 +521,16 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)'),clamp=(n,l,h)=>Math.
 let x=0,y=0,vx=0,vy=0,clock=0,prev=0,scale=1,walk=0,dir=1,stance=0,until=0,next=0,walkAfter=0;
 let mode='walk',drag=null,flight=0,squash=0,turn=0,look=0,focus=0,job=0;
 let poseStart=0,railX,railY,lastRail,canSee;
-let desktop=!!window.perch,pocket=false;
+let desktop=!!window.perch,pocket=false,trip=null,nextTrip=0;
+function travel(tx,ty){
+ if(!pocket||drag||job)return;
+ const b=bounds(),v=window.visualViewport,top=v?.offsetTop||0;
+ const dx=clamp(tx,b.l,b.r),dy=clamp(ty,top+60,Math.max(top+60,b.h-164));
+ goal=null;sitUntil=0;nextWalk=clock+100;
+ if(reduce.matches){x=dx;y=dy;settlePocket();return}
+ rest(3);mode='walk';vx=vy=0;
+ trip={x,y,dx,dy,t:clock,span:clamp(.54+Math.hypot(dx-x,dy-y)/650,.6,1.35)};
+}
 let floorY=null,goal=null,nextWalk=9,sitting=false,seat=0,remote=false;
 function bounds(){
  const vw=document.documentElement.clientWidth,vh=window.innerHeight;
@@ -866,7 +875,7 @@ function chooseActivity(){
  dance:gentle?0:Math.max(0,h-42)*e*f/3100
  };
  tune63(weights,gentle,hour);
- if(desktop&&!sitting){
+ if(desktop&&!pocket&&!sitting){
   weights.sit=gentle?70:40
   weights.stroll=gentle||quietFace()==='sleep'?0:44
  }
@@ -1133,14 +1142,17 @@ if(controls62){
 }
 let lastMirror=0;
 window.echoidSync={
+ travel,
  pocket(on){
+  trip=null;nextTrip=clock+2.1;
   if(window.perch)return;
   desktop=pocket=on;floorY=null;goal=null;nextWalk=clock+8;
   try{
    const q=JSON.parse(localStorage.getItem('echoid.anchor1'));
-   if(on&&q&&Number.isFinite(q.y))floorY=q.y*innerHeight;
+   if(on&&q&&Number.isFinite(q.y))floorY=Math.min(q.y*innerHeight,innerHeight-165);
    if(on&&q&&Number.isFinite(q.x))x=q.x*innerWidth;else x=on?innerWidth-50:0
   }catch{x=innerWidth-50}
+  if(on&&floorY===null){x=innerWidth*.24;floorY=innerHeight*.53}
   const b=bounds();if(!on)x=b.l+.28*(b.r-b.l);dock(b);lastRail=b;
  },
  snapshot(){
@@ -1217,19 +1229,20 @@ button.onpointerdown=e=>{
 button.onpointermove=e=>{
  if(!drag||e.pointerId!==drag.id)return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<5)return;
- if(!drag.moved){sitUntil=0;goal=null;seat=0;vx=vy=0}drag.moved=true;
+ if(!drag.moved){trip=null;sitUntil=0;goal=null;seat=0;vx=vy=0}drag.moved=true;
  const dt=Math.max(8,e.timeStamp-drag.time)/1000,xx=e.clientX-drag.ox,yy=e.clientY-drag.oy;
  vx=.35*vx+.65*(xx-x)/dt;vy=.35*vy+.65*(yy-y)/dt;
  x=xx;y=yy;drag.time=e.timeStamp;contain(bounds());
 };
 let doubleAt=-1000;
 function settlePocket(){
+ trip=null;nextTrip=clock+random(6,15);
  floorY=y;goal=null;nextWalk=clock+12;dock(bounds());
  try{localStorage.setItem('echoid.anchor1',JSON.stringify({x:x/innerWidth,y:y/innerHeight}))}catch{}
 }
 function release(e){
  if(!drag||e.pointerId!==drag.id)return;
- const d=drag;drag=null;
+ trip=null;nextTrip=clock+7;const d=drag;drag=null;
  if(button.hasPointerCapture(d.id))button.releasePointerCapture(d.id);
  if(e.type==='pointerup'&&!d.moved){
   if(pocket&&!job&&!reduce.matches){
@@ -1267,13 +1280,13 @@ button.onkeydown=e=>{
 
 let lastPocketFrame=-100;
 function frame(ms){
- if(document.hidden||(pocket&&!drag&&mode==='walk'&&act==='rest'&&!job&&ms-lastPocketFrame<31)){
+ if(document.hidden||(pocket&&!trip&&!drag&&mode==='walk'&&act==='rest'&&!job&&ms-lastPocketFrame<31)){
   requestAnimationFrame(frame);return
  }
  lastPocketFrame=ms;
  if(remote){prev=ms;requestAnimationFrame(frame);return}
  const b=bounds(),dt=Math.max(0,Math.min((ms-prev)/1000,.04));prev=ms;clock+=dt;
- if(!lastRail){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
+ if(!lastRail&&!pocket){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
  if(mode==='walk'&&lastRail){
    const k=(x-lastRail.l)/Math.max(1,lastRail.r-lastRail.l);
    x=b.l+k*(b.r-b.l);
@@ -1300,11 +1313,21 @@ function frame(ms){
    y=b.y;
    if(desktop){
     const free=clock>=sitUntil&&!reduce.matches&&!job&&!look&&!sitting&&signal.breakTime&&act==='rest'&&signal.feel!=='sleep';
-    if(free&&clock>nextWalk&&goal===null){
+    if(pocket&&free&&!trip&&clock>nextTrip){
+      travel(random(b.l,b.r),random(b.h*.25,b.h*.76))
+    }
+    if(pocket&&trip){
+     const p=clamp((clock-trip.t)/trip.span,0,1),u=p*p*(3-2*p)
+     x=trip.x+(trip.dx-trip.x)*u
+     y=trip.y+(trip.dy-trip.y)*u-Math.sin(Math.PI*p)**2*Math.min(62,Math.max(0,Math.min(trip.y,trip.dy)-58))
+     floorY=y;walk+=dt*16;step=Math.sin(walk)*.9;dir=trip.dx>x?1:-1
+     if(p>=1)settlePocket()
+    }
+    if(!pocket&&free&&clock>nextWalk&&goal===null){
      goal=clamp(x+(x>b.r-90?-1:x<b.l+90?1:Math.random()<.5?-1:1)*random(68,200),b.l,b.r);
      nextWalk=clock+random(19,46)
     }
-    if(free&&goal!==null){
+    if(!pocket&&free&&goal!==null){
      goal=clamp(goal,b.l,b.r);
      const diff=goal-x;
      if(Math.abs(diff)<1)goal=null;

@@ -4666,7 +4666,16 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)'),clamp=(n,l,h)=>Math.
 let x=0,y=0,vx=0,vy=0,clock=0,prev=0,scale=1,walk=0,dir=1,stance=0,until=0,next=0,walkAfter=0;
 let mode='walk',drag=null,flight=0,squash=0,turn=0,look=0,focus=0,job=0;
 let poseStart=0,railX,railY,lastRail,canSee;
-let desktop=!!window.perch,pocket=false;
+let desktop=!!window.perch,pocket=false,trip=null,nextTrip=0;
+function travel(tx,ty){
+ if(!pocket||drag||job)return;
+ const b=bounds(),v=window.visualViewport,top=v?.offsetTop||0;
+ const dx=clamp(tx,b.l,b.r),dy=clamp(ty,top+60,Math.max(top+60,b.h-164));
+ goal=null;sitUntil=0;nextWalk=clock+100;
+ if(reduce.matches){x=dx;y=dy;settlePocket();return}
+ rest(3);mode='walk';vx=vy=0;
+ trip={x,y,dx,dy,t:clock,span:clamp(.54+Math.hypot(dx-x,dy-y)/650,.6,1.35)};
+}
 let floorY=null,goal=null,nextWalk=9,sitting=false,seat=0,remote=false;
 function bounds(){
  const vw=document.documentElement.clientWidth,vh=window.innerHeight;
@@ -5011,7 +5020,7 @@ function chooseActivity(){
  dance:gentle?0:Math.max(0,h-42)*e*f/3100
  };
  tune63(weights,gentle,hour);
- if(desktop&&!sitting){
+ if(desktop&&!pocket&&!sitting){
   weights.sit=gentle?70:40
   weights.stroll=gentle||quietFace()==='sleep'?0:44
  }
@@ -5278,14 +5287,17 @@ if(controls62){
 }
 let lastMirror=0;
 window.echoidSync={
+ travel,
  pocket(on){
+  trip=null;nextTrip=clock+2.1;
   if(window.perch)return;
   desktop=pocket=on;floorY=null;goal=null;nextWalk=clock+8;
   try{
    const q=JSON.parse(localStorage.getItem('echoid.anchor1'));
-   if(on&&q&&Number.isFinite(q.y))floorY=q.y*innerHeight;
+   if(on&&q&&Number.isFinite(q.y))floorY=Math.min(q.y*innerHeight,innerHeight-165);
    if(on&&q&&Number.isFinite(q.x))x=q.x*innerWidth;else x=on?innerWidth-50:0
   }catch{x=innerWidth-50}
+  if(on&&floorY===null){x=innerWidth*.24;floorY=innerHeight*.53}
   const b=bounds();if(!on)x=b.l+.28*(b.r-b.l);dock(b);lastRail=b;
  },
  snapshot(){
@@ -5362,19 +5374,20 @@ button.onpointerdown=e=>{
 button.onpointermove=e=>{
  if(!drag||e.pointerId!==drag.id)return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<5)return;
- if(!drag.moved){sitUntil=0;goal=null;seat=0;vx=vy=0}drag.moved=true;
+ if(!drag.moved){trip=null;sitUntil=0;goal=null;seat=0;vx=vy=0}drag.moved=true;
  const dt=Math.max(8,e.timeStamp-drag.time)/1000,xx=e.clientX-drag.ox,yy=e.clientY-drag.oy;
  vx=.35*vx+.65*(xx-x)/dt;vy=.35*vy+.65*(yy-y)/dt;
  x=xx;y=yy;drag.time=e.timeStamp;contain(bounds());
 };
 let doubleAt=-1000;
 function settlePocket(){
+ trip=null;nextTrip=clock+random(6,15);
  floorY=y;goal=null;nextWalk=clock+12;dock(bounds());
  try{localStorage.setItem('echoid.anchor1',JSON.stringify({x:x/innerWidth,y:y/innerHeight}))}catch{}
 }
 function release(e){
  if(!drag||e.pointerId!==drag.id)return;
- const d=drag;drag=null;
+ trip=null;nextTrip=clock+7;const d=drag;drag=null;
  if(button.hasPointerCapture(d.id))button.releasePointerCapture(d.id);
  if(e.type==='pointerup'&&!d.moved){
   if(pocket&&!job&&!reduce.matches){
@@ -5412,13 +5425,13 @@ button.onkeydown=e=>{
 
 let lastPocketFrame=-100;
 function frame(ms){
- if(document.hidden||(pocket&&!drag&&mode==='walk'&&act==='rest'&&!job&&ms-lastPocketFrame<31)){
+ if(document.hidden||(pocket&&!trip&&!drag&&mode==='walk'&&act==='rest'&&!job&&ms-lastPocketFrame<31)){
   requestAnimationFrame(frame);return
  }
  lastPocketFrame=ms;
  if(remote){prev=ms;requestAnimationFrame(frame);return}
  const b=bounds(),dt=Math.max(0,Math.min((ms-prev)/1000,.04));prev=ms;clock+=dt;
- if(!lastRail){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
+ if(!lastRail&&!pocket){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
  if(mode==='walk'&&lastRail){
    const k=(x-lastRail.l)/Math.max(1,lastRail.r-lastRail.l);
    x=b.l+k*(b.r-b.l);
@@ -5445,11 +5458,21 @@ function frame(ms){
    y=b.y;
    if(desktop){
     const free=clock>=sitUntil&&!reduce.matches&&!job&&!look&&!sitting&&signal.breakTime&&act==='rest'&&signal.feel!=='sleep';
-    if(free&&clock>nextWalk&&goal===null){
+    if(pocket&&free&&!trip&&clock>nextTrip){
+      travel(random(b.l,b.r),random(b.h*.25,b.h*.76))
+    }
+    if(pocket&&trip){
+     const p=clamp((clock-trip.t)/trip.span,0,1),u=p*p*(3-2*p)
+     x=trip.x+(trip.dx-trip.x)*u
+     y=trip.y+(trip.dy-trip.y)*u-Math.sin(Math.PI*p)**2*Math.min(62,Math.max(0,Math.min(trip.y,trip.dy)-58))
+     floorY=y;walk+=dt*16;step=Math.sin(walk)*.9;dir=trip.dx>x?1:-1
+     if(p>=1)settlePocket()
+    }
+    if(!pocket&&free&&clock>nextWalk&&goal===null){
      goal=clamp(x+(x>b.r-90?-1:x<b.l+90?1:Math.random()<.5?-1:1)*random(68,200),b.l,b.r);
      nextWalk=clock+random(19,46)
     }
-    if(free&&goal!==null){
+    if(!pocket&&free&&goal!==null){
      goal=clamp(goal,b.l,b.r);
      const diff=goal-x;
      if(Math.abs(diff)<1)goal=null;
@@ -5668,6 +5691,75 @@ if(root.classList.contains('echo-arriving')){
 
 
 
+<style>
+#orbitHome{position:fixed;inset:0;z-index:2147483600;overflow:hidden;background:radial-gradient(ellipse at 80% 47%,#233e65,transparent 63%),#060914;color:white;touch-action:none;font:15px system-ui;text-align:center;isolation:isolate}
+#orbitHome[hidden]{display:none!important}
+#orbitHome:after{content:"";position:absolute;z-index:-1;width:154vmin;height:154vmin;left:-66vmin;top:60%;background:radial-gradient(circle at 64% 0,#14233a,#03060d 47%);border-radius:50%;box-shadow:0 -2px 2px #edffff,0 -5px 10px #88deff,0 -12px 42px #3a81dc,inset 0 10px 34px #28558e}
+#orbitHome .stars{position:absolute;inset:0;z-index:-2}
+#orbitHome time{display:block;font:200 clamp(52px,11vh,92px)/1.1 system-ui;letter-spacing:-4px;font-variant-numeric:tabular-nums}
+#orbitHome .day{margin-top:calc(env(safe-area-inset-top) + 6vh);letter-spacing:2px;font:13px monospace;color:#bbdcf8}
+#orbitHome .face{color:#76f6ff;font:17px monospace;letter-spacing:2px;margin-top:12px}
+#orbitHome nav{position:absolute;display:flex;justify-content:space-evenly;bottom:calc(16px + env(safe-area-inset-bottom));left:5%;width:90%;padding:11px 0;background:#adbcd21e;border:1px solid #abcaff40;border-radius:30px;backdrop-filter:blur(24px)}
+#orbitHome button{display:grid;justify-items:center;gap:4px;background:transparent;color:white;border:0;font:12px system-ui;letter-spacing:0;padding:2px 7px;cursor:pointer;text-transform:none}
+#orbitHome b{display:grid;place-items:center;width:45px;height:45px;border-radius:15px;background:linear-gradient(145deg,#536d91,#21334d);font:22px system-ui}
+#orbitHome button:first-child b{background:linear-gradient(145deg,#ffac48,#e45414)}
+#orbitHome button:nth-child(2) b{background:linear-gradient(145deg,#49deeb,#006dac)}
+#orbitHome button:nth-child(3) b{background:linear-gradient(145deg,#a593ea,#5744ab)}
+html.roaming #orb54{z-index:2147483610!important;opacity:1!important}
+html.roaming{overflow:hidden}
+</style>
+<div id="orbitHome" hidden>
+<div class="stars"></div><div class="day"></div><time></time><div class="face"></div>
+<nav aria-label="Companion controls">
+<button type="button" data-do="chat"><b>↩</b>Chat</button>
+<button type="button" data-do="game"><b>✦</b>Play</button>
+<button type="button" data-do="nap"><b>☾</b>Rest</button>
+<button type="button" data-do="shuffle"><b>⤨</b>Shuffle</button>
+</nav></div>
+<script>
+(()=>{
+ const el=document.getElementById('orbitHome'),root=document.documentElement
+ let last=0,start=null,video=null,paused=false
+ const sky=el.querySelector('.stars')
+ for(let i=0;i<145;i++){
+  let s=document.createElement('i')
+  s.style.cssText='position:absolute;width:'+(i%9?1:2)+'px;aspect-ratio:1;border-radius:50%;background:white;opacity:'+Math.random()*.8+';left:'+Math.random()*100+'%;top:'+Math.random()*100+'%'
+  sky.append(s)
+ }
+ function update(){
+  if(el.hidden||document.hidden)return
+  const now=new Date()
+  el.querySelector('.day').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}).toUpperCase()
+  el.querySelector('time').textContent=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
+  el.querySelector('.face').textContent=document.getElementById('orb54')?.dataset.text||'OwO'
+ }
+ setInterval(update,1000)
+ window.orbitView=on=>{
+  root.classList.toggle('roaming',on);el.hidden=!on
+  if(on){
+   video=document.querySelector('video');paused=video&&!video.paused;if(paused)video.pause()
+   update()
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate([{opacity:0,transform:'scale(1.08)'},{opacity:1,transform:'none'}],{duration:340})
+  }else if(paused)video.play().catch(()=>{})
+ }
+ const back=()=>document.getElementById('quick-toggle')?.click()
+ el.addEventListener('click',e=>{
+  const k=e.target.closest('button')?.dataset.do
+  if(!k)return
+  if(k==='chat')return back()
+  window.echoidPet.activity(k==='shuffle'?['dance','code','scope','coffee','planet','book'][Math.floor(Math.random()*6)]:k)
+ })
+ el.onpointerdown=e=>{start=e.target.closest('button')?null:[e.clientX,e.clientY]}
+ el.onpointerup=e=>{
+  if(!start)return
+  const [x,y]=start;start=null
+  if(y-e.clientY>80&&Math.abs(x-e.clientX)<65)return back()
+  if(Math.hypot(x-e.clientX,y-e.clientY)<10)window.echoidSync.travel(x,y)
+ }
+ document.addEventListener('keydown',e=>{if(!el.hidden&&e.key==='Escape')back()})
+})()
+</script>
+
 <!-- ECHOID taskbar 1.4 -->
 <style>
 #echoEntry .switches{column-gap:clamp(8px,1.6vw,20px);row-gap:0}
@@ -5818,9 +5910,9 @@ const toggle=document.getElementById('quick-toggle'),note=document.getElementByI
 const root=document.documentElement,key='echoid-perch-active'
 const windows=/^Win/i.test(navigator.userAgentData?.platform||navigator.platform||'')&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 if(!windows){
- toggle.lastChild.textContent='Floating Assistant'
+ toggle.lastChild.textContent='Pocket Assistant'
  try{if(localStorage.getItem('echoid.floating1')==='1'){
-   window.echoidSync.pocket(true);toggle.setAttribute('aria-checked','true')
+   window.echoidSync.pocket(true);window.orbitView(true);toggle.setAttribute('aria-checked','true')
  }}catch{}
  toggle.onclick=()=>{
   const orb=document.getElementById('orb54')
@@ -5832,7 +5924,7 @@ if(!windows){
    toggle.disabled=false
    toggle.setAttribute('aria-checked',String(on))
    note.textContent=on?'Drag ECHOID anywhere on this page.':''
-  },()=>{window.echoidSync.pocket(on);try{localStorage.setItem('echoid.floating1',on?'1':'0')}catch{}})
+  },()=>{window.echoidSync.pocket(on);window.orbitView(on);try{localStorage.setItem('echoid.floating1',on?'1':'0')}catch{}})
  }
  return
 }
