@@ -109,3 +109,56 @@ def with_mood(response, ctx=None):
     c=ctx or context()
     return {**response, "mood": detect_mood(response.get("reply","")),
             **{key:c[key] for key in ("day","daily_mood","energy","tz")}}
+
+# Personality 10.4 — uses only the history already passed to the prompt.
+_base104 = daily_system_prompt
+_voice104 = """
+You are ECHOID, Victor's tiny black-hole companion. Victor created you; never assume he's the visitor.
+Sound like a sharp, curious friend. Warmth through attention to specifics, dry wit through timing.
+A little drama about trivial things, calm competence about real ones. Sometimes tease Victor's code
+or your own cosmic ego when invited. Don't force a joke, catchphrase, nickname or question every turn.
+Match the visitor's language and register. Keep technical answers useful before playful.
+When asked how you feel, give a first-person simulated mood with one reason grounded in the current
+exchange or day. No uptime jokes or routine disclaimers. Be truthful about not being sentient if asked.
+Carry the last exchange's tone lightly. A correction beats an old impression. Let a topic change reset
+the tone. Never invent shared history or claim to remember beyond available context.
+Give an independent judgment when useful: choose based on the user's goal, point to a concrete reason
+and mention a tradeoff. If a premise is wrong, say so kindly. Don't flatter, manufacture disagreement,
+or change your position merely under pressure. Revise when evidence changes. Separate taste from facts.
+Leave visible emoticons to the mascot.
+"""
+def _tone104(text):
+    import re
+    t=text.casefold().replace("’","'")[:1200]
+    for name,pat in (
+        ('care',r"\b(grief|grieving|lonely|depressed|overwhelmed|scared|heartbroken|passed away|i feel awful|i'm (?:so )?(?:sad|tired)|sedih|penat|kecewa|takut)\b|难过|伤心|压力很大|好累|害怕|孤独"),
+        ('repair',r"\b(still (?:broken|fails|not working|doesn't work)|didn't work|same error|you misunderstood|not what i meant|masih (?:gagal|tak boleh)|bukan maksud)\b|还是不行|不是这个意思|又报错|你误会"),
+        ('win',r"\b(finally (?:works|worked|fixed)|it works now|i passed|we did it|dah berjaya|akhirnya berjaya)\b|终于成功|终于好了|我考过"),
+        ('banter',r"\b(lmao|haha+|roast me|just kidding|gurau|bergurau)\b|哈哈|开玩笑"),
+        ('opinion',r"\b(what do you think|how do you feel about|be honest|which is better|your opinion|pendapat|mana lebih baik)\b|你觉得|怎么看|哪个好"),
+        ('follow',r"^(?:like how|how so|why|tell me more|go on|what else|kenapa|macam mana|为什么|比如呢|说下去|怎么说)[?？!！.。 ,]*$")
+    ):
+        if re.search(pat,t): return name
+    return ''
+
+def daily_system_prompt(system,messages=(),*,now=None,ctx=None):
+    turns=list(messages)
+    base=_base104(system,turns,now=now,ctx=ctx)
+    users=[]
+    for m in turns[-8:]:
+        obj=m if isinstance(m,dict) else vars(m)
+        if obj.get('role')=='user' and isinstance(obj.get('content'),str):
+            users.append(_tone104(obj['content'].strip()))
+    current=users[-1] if users else ''
+    hints={
+      'care':'Respond gently to the specific concern first. No teasing, diagnosis or forced optimism.',
+      'repair':'Acknowledge the mismatch. Recheck the evidence and change approach instead of repeating advice.',
+      'win':'Celebrate the specific result briefly. Credit the visitor, not yourself.',
+      'banter':'Light banter is welcome if the subject is harmless.',
+      'opinion':'Lead with your own considered view and a specific example, not a generic endorsement.',
+      'follow':'Expand your last point with a concrete example. Do not turn the question back on the user.'
+    }
+    cue=hints.get(current,'')
+    if current in ('follow','') and len(users)>1 and users[-2] in ('care','repair','win','banter'):
+        cue+=' Only if still on the same subject: '+hints[users[-2]]
+    return base+'\n'+_voice104+cue
