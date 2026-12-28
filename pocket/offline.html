@@ -933,6 +933,107 @@ function respondTo(kind,role,technical,reflective,duration,exact){
  if(!role&&vibe==='technical'&&!reduce.matches){startActivity('code');actEnd=eventEnd}
 
 }
+
+// Living Companion 9.2
+const whisper=document.createElement('div');
+whisper.id='orbWhisper92';whisper.setAttribute('aria-hidden','true');
+const bubbleCSS=document.createElement('style');
+bubbleCSS.textContent=`
+#orbWhisper92{position:fixed;top:0;left:0;z-index:2147483611;pointer-events:none;user-select:none;box-sizing:border-box;width:max-content;max-width:min(222px,85vw);padding:9px 13px;border:1px solid #87d9f549;background:linear-gradient(115deg,#111d2afa,#090d16fa);border-radius:16px;box-shadow:0 6px 24px #0005;opacity:0;color:#e2f6ff;font:500 13px/1.35 system-ui;text-align:left;letter-spacing:.05px;transition:opacity .18s}
+#orbWhisper92.show{opacity:1}
+#orbWhisper92:before,#orbWhisper92:after{content:"";position:absolute;background:#92edff;width:5px;height:5px;border-radius:50%;top:calc(100% + 3px);left:var(--tip)}
+#orbWhisper92:after{margin:7px 0 0 4px;width:3px;height:3px;background:#ff9a49}
+#orbWhisper92.below:before,#orbWhisper92.below:after{top:auto;bottom:calc(100% + 3px)}
+#orbWhisper92.below:after{margin:0 0 7px 4px}
+html[data-perched] #orbWhisper92,html.echoid-opening-active #orbWhisper92,body.menu-open #orbWhisper92{display:none}
+@media(prefers-reduced-motion:reduce){#orbWhisper92{transition:none}}
+`;
+document.head.append(bubbleCSS);document.body.append(whisper);
+const lines92={
+ tap:["Hmm?","You rang?","Yes, HUMAN?"],
+ dance:["Okay, one little dance.","You saw nothing."],
+ annoyed:["Do you mind?","My face isn't a keyboard."],
+ angry:["I'm filing a bug report. About you.","That's enough poking."],
+ pat:["Right there.","Okay, that's nice.","I could get used to this."],
+ hold:["What's the plan?","Are we going somewhere?"],
+ long:["Can I have my gravity back?","A little space, please."],
+ carry:["Window seat, please.","Where are we going?"],
+ rough:["Easy on the orbit!","That's quite enough turbulence."],
+ dizzy:["Which way is up?","I counted three of you."],
+ back:["Look who survived.","Hey. Good timing."],
+ night:["Neither of us is sleeping, huh?","The stars are still up, too."],
+ idle:["What if I swallowed another star?","I wonder what gravity tastes like.","That moon moved. I swear."],
+ slow:["Need a moment?","Still finding the words?"],
+ code:["Please don't forget the semicolon.","One clean build. That's all I ask."],
+ low:["Social battery on life support.","Time for a little recharge."]
+};
+let until92=0,quiet92=0,last92='',idle92=clock+random(35,67),closed92=0,spin92=0,launched92=false,away92=0,welcome92=0,draft92=-1,low92=false,tech92=false;
+function say92(key,force=false){
+ if(job||app().busy||remote||document.hidden||(!force&&clock<quiet92))return;
+ const options=lines92[key].filter(v=>v!==last92);
+ last92=options[Math.floor(Math.random()*options.length)];
+ whisper.textContent=last92;until92=clock+2.65;quiet92=clock+4;idle92=clock+random(48,93)
+}
+function emotion92(kind,n){
+ if(job||app().busy)return;
+ contact=kind;contactEnd=clock+n
+}
+function hide92(){until92=0;whisper.classList.remove('show')}
+box.addEventListener('input',()=>{draft92=box.value.trim()?clock:-1;hide92()});
+document.addEventListener('visibilitychange',()=>{
+ hide92();
+ if(document.hidden)away92=Date.now();
+ else if(away92&&Date.now()-away92>120000){welcome92=clock+6;away92=0}
+});
+function update92(){
+ if(remote||document.hidden||job||app().busy){hide92();return}
+ if(drag&&!drag.moved&&!drag.patted){
+  const held=clock-drag.began;
+  if(held>1.65&&drag.phase!==2){drag.phase=2;emotion92('annoyed',2);say92('long',true)}
+  else if(held>.52&&!drag.phase){drag.phase=1;emotion92('curious',1.3);say92('hold',true)}
+ }
+ if(launched92&&mode==='walk'&&!drag){
+  launched92=false;emotion92('surprised',1.2);if(!reduce.matches)cue61('dizzy');say92('dizzy',true)
+ }
+ if(!app().cooling)low92=false;
+ if(!drag&&mode==='walk'&&clock>quiet92&&clock>softUntil&&clock>=eventEnd&&clock>=focus){
+  if(clock<welcome92){welcome92=0;emotion92('happy',2);jump(168);say92('back')}
+  else if(app().cooling&&!low92){low92=true;say92('low')}
+  else if(draft92>=0&&clock-draft92>21&&box.value&&document.activeElement===box){draft92=-1;say92('slow')}
+  else if(vibe==='technical'&&clock<vibeEnd&&!tech92){tech92=true;say92('code')}
+  else if(clock>=idle92&&!box.value&&!app().cooling&&act==='rest')say92(app().sleep?'night':'idle')
+ }
+ if(clock>=vibeEnd)tech92=false
+}
+function place92(visible){
+ if(!visible||clock>=until92||remote||button.style.visibility==='hidden'){whisper.classList.remove('show');return}
+ const v=window.visualViewport,top=(v?.offsetTop||0)+12,left=(v?.offsetLeft||0)+9;
+ const width=whisper.offsetWidth,height=whisper.offsetHeight;
+ const bx=clamp(x-width/2,left,Math.max(left,left+(v?.width||innerWidth)-width-18));
+ const below=y-51-height<top;
+ const by=clamp(below?y+49:y-51-height,top,Math.max(top,top+(v?.height||innerHeight)-height-24));
+ whisper.style.transform='translate3d('+Math.round(bx)+'px,'+Math.round(by)+'px,0)';
+ whisper.style.setProperty('--tip',clamp(x-bx-3,11,width-14)+'px');
+ whisper.classList.toggle('below',below);whisper.classList.add('show')
+}
+function stroke92(e){
+ const d=drag;
+ if(!d||d.moved||!d.head||job)return false;
+ const dx=e.clientX-d.px,dy=e.clientY-d.py;
+ if(Math.abs(dx)>26*scale||Math.abs(dy)>11*scale){d.head=false;return false}
+ const delta=e.clientX-d.strokeX;
+ if(Math.abs(delta)>=3){
+  const sign=Math.sign(delta);
+  if(d.direction&&sign!==d.direction&&d.distance>=7){d.reversed=true;d.distance=0}
+  d.direction=sign;d.distance+=Math.abs(delta);d.strokeX=e.clientX;
+  if(d.reversed&&d.distance>=7){
+   if(!d.patted){say92('pat',true);change58({happiness:6,confidence:3,boredom:-8})}
+   d.patted=true;closed92=clock+.65;emotion92('warm',1.9)
+  }
+ }
+ return true
+}
+
 function tap(){
  taps=clock-lastTouch<1.25?taps+1:1;
  if(taps===1)change58({mischief:6,happiness:3,boredom:-8});
@@ -948,7 +1049,16 @@ function tap(){
  }
  const options=pool.filter(m=>m!==lastJoy&&m!==button.dataset.feel);
  contact=lastJoy=options[Math.floor(Math.random()*options.length)];lastTouch=clock;contactEnd=clock+1.9;
- if(mode==='drag')mode=dragInitial
+ if(mode==='drag')mode=dragInitial;
+ if(!job&&!app().busy){
+  if(taps>=3){
+   rest(5);emotion92(taps>=5?'angry':'annoyed',2.3);
+   if(taps===3||taps===5)say92(taps===3?'annoyed':'angry',true)
+  }else if(taps===2){
+   emotion92('happy',2.4);if(!reduce.matches&&mode==='walk'){startActivity('dance');jump(198)}
+   say92('dance',true)
+  }else say92('tap')
+ }
 }
 function resolve(){
  const status=app(),active=eventEnd>clock,typing=clock<focus&&!!box.value&&!job;
@@ -995,7 +1105,7 @@ function resolve(){
  if(grumpy62>clock&&typing&&!scene){feel='annoyed';text=''}
  if(drag?.moved||mode==='fly'||mode==='return'){
    scene='';
-   feel=mode==='fly'?'panic':mode==='return'?'shy':habits62.caution>28?'annoyed':'surprised';text='';name='curious'
+   feel=mode==='fly'?'panic':mode==='return'?'shy':drag?.rough?'panic':habits62.caution>28?'annoyed':'warm';text='';name='curious'
  }else if(clock<contactEnd){feel=contact;name='tap';text=''}
  text=text||symbols[feel]||'._.';
  if([...text].length!==3)text=symbols[feel];
@@ -1224,15 +1334,19 @@ button.onpointerdown=e=>{
  if(drag||e.button!==0)return;
  e.preventDefault();button.setPointerCapture(e.pointerId);
  drag={id:e.pointerId,px:e.clientX,py:e.clientY,ox:e.clientX-x,oy:e.clientY-y,time:e.timeStamp,moved:false};
- dragInitial=mode;mode='drag';
+ Object.assign(drag,{began:clock,head:e.clientY<y-3,strokeX:e.clientX,distance:0,phase:0});
+ launched92=false;spin92=0;dragInitial=mode;mode='drag';
 };
 button.onpointermove=e=>{
  if(!drag||e.pointerId!==drag.id)return;
+ if(stroke92(e))return;
  if(!drag.moved&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<5)return;
  if(!drag.moved){trip=null;sitUntil=0;goal=null;seat=0;vx=vy=0}drag.moved=true;
  const dt=Math.max(8,e.timeStamp-drag.time)/1000,xx=e.clientX-drag.ox,yy=e.clientY-drag.oy;
  vx=.35*vx+.65*(xx-x)/dt;vy=.35*vy+.65*(yy-y)/dt;
  x=xx;y=yy;drag.time=e.timeStamp;contain(bounds());
+ if(Math.hypot(vx,vy)>980){if(!drag.rough)say92('rough',true);drag.rough=true}
+ else if(!drag.carried&&!drag.rough&&clock-drag.began>.26){drag.carried=true;say92('carry')}
 };
 let doubleAt=-1000;
 function settlePocket(){
@@ -1244,16 +1358,14 @@ function release(e){
  if(!drag||e.pointerId!==drag.id)return;
  trip=null;nextTrip=clock+7;const d=drag;drag=null;
  if(button.hasPointerCapture(d.id))button.releasePointerCapture(d.id);
- if(e.type==='pointerup'&&!d.moved){
-  if(pocket&&!job&&!reduce.matches){
-   mode='walk';
-   if(e.timeStamp-d.time>=550){doubleAt=-1000;startActivity('nap');return}
-   if(e.timeStamp-doubleAt<330){doubleAt=-1000;contactEnd=eventEnd=0;startActivity('dance');return}
-   doubleAt=e.timeStamp
-  }
-  tap();return
+ if(!d.moved){
+  mode=dragInitial;
+  if(e.type==='pointerup'&&!d.patted&&!d.phase&&e.timeStamp-d.time<550)tap();
+  else if(!d.patted&&d.phase===1)emotion92('warm',1.3);
+  return
  }
- if(pocket&&(!d.moved||reduce.matches||e.type!=='pointerup'||e.timeStamp-d.time>75||Math.hypot(vx,vy)<610)){settlePocket();return}
+ if(e.type!=='pointerup'){vx=vy=0;if(pocket)settlePocket();else dock(bounds());return}
+ if(pocket&&(reduce.matches||e.timeStamp-d.time>75||Math.hypot(vx,vy)<610)){settlePocket();return}
  const b=bounds();
  if(desktop&&!pocket&&d.moved&&(reduce.matches||e.timeStamp-d.time>75||Math.hypot(vx,vy)<450)){
   floorY=y;goal=null;nextWalk=clock+12;dock(bounds());return
@@ -1261,7 +1373,7 @@ function release(e){
  if(reduce.matches){dock(b);return}
  if(e.type!=='pointerup'||e.timeStamp-d.time>110){vx=vy=0}
  if(Math.hypot(vx,vy)<105){home(b);return}
- learn62('caution',16);
+ launched92=Math.hypot(vx,vy)>610;spin92=launched92?(vx<0?-1:1):0;learn62('caution',16);
  flings61=flings61.filter(t=>clock-t<12);flings61.push(clock);
  change58({energy:-4,confidence:-5,boredom:-14});mode='fly';flight=clock;vx=clamp(vx,-2000,2000);vy=clamp(vy,-1250,1100);
  if(Math.abs(vx)>320&&Math.abs(vy)<130)vy=-260;
@@ -1284,7 +1396,7 @@ function frame(ms){
   requestAnimationFrame(frame);return
  }
  lastPocketFrame=ms;
- if(remote){prev=ms;requestAnimationFrame(frame);return}
+ if(remote){hide92();prev=ms;requestAnimationFrame(frame);return}
  const b=bounds(),dt=Math.max(0,Math.min((ms-prev)/1000,.04));prev=ms;clock+=dt;
  if(!lastRail&&!pocket){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
  if(mode==='walk'&&lastRail){
@@ -1296,7 +1408,7 @@ function frame(ms){
    aim=caret();again=false
  }
  if((reduce.matches||app().busy||app().sleep||drag?.moved)&&Object.hasOwn(cosmos,act))rest(6);
- const signal=mind(dt,b);
+ update92();const signal=mind(dt,b);
  const fast=['happy','playful','surprised','panic','angry'].includes(signal.feel);
  const slow=['sleep','sad','calm'].includes(signal.feel);
  const targetRate=fast?.69:slow?.17:.35;
@@ -1367,6 +1479,7 @@ function frame(ms){
    if(p>=1)dock(b)
  }
  const visible=b.visible||drag||mode==='fly'||mode==='return';
+ place92(visible);
  if(canSee!==!!visible){button.style.visibility=visible?'visible':'hidden';canSee=!!visible}
  squash*=Math.exp(-dt*11);
  turn+=((mode==='fly'||drag?clamp(vx/2300,-.54,.54):0)-turn)*(1-Math.exp(-dt*12));
@@ -1387,11 +1500,11 @@ function frame(ms){
    const yawn=!still&&act==='nap'&&age<1.08&&age>.18&&clock>=contactEnd;
    const sleeping=doze;
    const bump=still?0:squash*.13;
-   const tilt=still?0:turn+(signal.scene==='dizzy'?.22*Math.sin(6*t)*progress:signal.scene==='erase'?-.18:signal.scene==='rush'?.14*dir:0)+(act==='book'?.08:act==='scope'?-.08:0)*progress+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+sleeping*.1;
+   const tilt=still?0:turn+(mode==='fly'?spin92*Math.PI*2*clamp((clock-flight)/.42,0,1):0)+(drag?.rough ? .085*Math.sin(t*37):0)+(signal.scene==='dizzy'?.22*Math.sin(6*t)*progress:signal.scene==='erase'?-.18:signal.scene==='rush'?.14*dir:0)+(act==='book'?.08:act==='scope'?-.08:0)*progress+groove*.18+(curious?.11:act==='peek'?.14:.022)*eyeX+sleeping*.1;
    const lift=still?0:-Math.abs(step)*2-(dance?Math.abs(groove)*6:0)+sleeping*3+(curious?2-pulse*3.4:0);
    button.style.transform='translate3d('+(x-34+groove*6)+'px,'+(y-29.5+lift+seat*5)+'px,0) rotate('+tilt+'rad) scale('+(scale*(1+bump))+','+(scale*(1-bump-seat*.17))+')';
    const fade=still||!Object.hasOwn(cues61,act)?1:smooth(age/.16)*smooth((actEnd-clock)/.22);
-   EchoOrb.pop(ctx,t,stance,{scene:signal.scene,fade,step,stretch,inspect,wobble,doze,yawn,age,progress,still,orbit:still?.32:orbit60,glint,strain:still?0:strain60,angle:Math.atan2(vy,vx)-tilt,glance:signal.glance,feel:signal.feel,blink:signal.blink,act:act,reading:curious,side:reach,pulse,punct:!signal.scene&&clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
+   EchoOrb.pop(ctx,t,stance,{scene:signal.scene,fade,step,stretch,inspect,wobble,doze,yawn,age,progress,still,orbit:still?.32:orbit60,glint,strain:still?0:strain60,angle:Math.atan2(vy,vx)-tilt,glance:signal.glance,feel:signal.feel,blink:signal.blink||clock<closed92,act:act,reading:curious,side:reach,pulse,punct:!signal.scene&&clock-lastInput<1.12?punctuation:'',lookX:eyeX,lookY:eyeY},still?1:clock-poseStart);
  }
  requestAnimationFrame(frame)
 }
