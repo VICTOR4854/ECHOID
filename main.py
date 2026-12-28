@@ -23,3 +23,20 @@ def create_app(cfg=None, transport=None):
     return api
 
 app = create_app()
+
+# Pocket 1.0
+from pathlib import Path as _PocketPath
+from fastapi.responses import FileResponse as _PocketFile
+_pocket_dir = _PocketPath(__file__).resolve().parent / "pocket"
+
+@app.get("/pocket-sw.js", include_in_schema=False)
+def pocket_worker():
+    return _PocketFile(_pocket_dir/"worker.js",media_type="application/javascript",headers={"Cache-Control":"no-cache"})
+
+@app.get("/pocket/{item}", include_in_schema=False)
+def pocket_asset(item:str):
+    from fastapi import HTTPException
+    types={"icon180.png":"image/png","icon192.png":"image/png","icon512.png":"image/png","offline.html":"text/html","app.webmanifest":"application/manifest+json"}
+    if item not in types:
+        raise HTTPException(404)
+    return _PocketFile(_pocket_dir/item,media_type=types[item],headers={"Cache-Control":"no-cache"})

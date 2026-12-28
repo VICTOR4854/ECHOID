@@ -17,7 +17,27 @@ try{
 </script>
 <link rel="prefetch" as="document" href="/arcade">
 
-<link rel="apple-touch-icon" href="/echoid.png">
+<!-- Pocket 1.0 -->
+<link rel="apple-touch-icon" href="/pocket/icon180.png">
+<link rel="manifest" href="/pocket/app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="ECHOID">
+<style>#orb54{-webkit-touch-callout:none;touch-action:none}</style>
+<script>
+if('serviceWorker' in navigator && isSecureContext && !/^Win/i.test(navigator.platform)){
+ window.addEventListener('load',async()=>{
+  try{
+   const r=await navigator.serviceWorker.register('/pocket-sw.js',{scope:'/',updateViaCache:'none'});
+   await navigator.serviceWorker.ready;
+   document.documentElement.dataset.offline='ready';
+   const status=document.getElementById('quick-status');
+   if(status&&!status.textContent&&!localStorage.getItem('echoid.ready1')){
+    status.textContent='Offline companion ready';localStorage.setItem('echoid.ready1','1');
+    setTimeout(()=>{if(status.textContent==='Offline companion ready')status.textContent=''},4500)
+   }
+  }catch(err){console.warn('Offline setup unavailable',err)}
+ })
+}
+</script>
 <link rel="icon" type="image/png" href="/echoid.png">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -5261,7 +5281,12 @@ window.echoidSync={
  pocket(on){
   if(window.perch)return;
   desktop=pocket=on;floorY=null;goal=null;nextWalk=clock+8;
-  const b=bounds();x=on?b.r-12:b.l+.28*(b.r-b.l);dock(b);lastRail=b;
+  try{
+   const q=JSON.parse(localStorage.getItem('echoid.anchor1'));
+   if(on&&q&&Number.isFinite(q.y))floorY=q.y*innerHeight;
+   if(on&&q&&Number.isFinite(q.x))x=q.x*innerWidth;else x=on?innerWidth-50:0
+  }catch{x=innerWidth-50}
+  const b=bounds();if(!on)x=b.l+.28*(b.r-b.l);dock(b);lastRail=b;
  },
  snapshot(){
   return {on:enabled62,feel:button.dataset.feel||'calm',face:[...new Set([...Object.values(symbols),...Object.keys(mappings)])].indexOf(button.dataset.text),
@@ -5342,13 +5367,27 @@ button.onpointermove=e=>{
  vx=.35*vx+.65*(xx-x)/dt;vy=.35*vy+.65*(yy-y)/dt;
  x=xx;y=yy;drag.time=e.timeStamp;contain(bounds());
 };
+let doubleAt=-1000;
+function settlePocket(){
+ floorY=y;goal=null;nextWalk=clock+12;dock(bounds());
+ try{localStorage.setItem('echoid.anchor1',JSON.stringify({x:x/innerWidth,y:y/innerHeight}))}catch{}
+}
 function release(e){
  if(!drag||e.pointerId!==drag.id)return;
  const d=drag;drag=null;
  if(button.hasPointerCapture(d.id))button.releasePointerCapture(d.id);
- if(e.type==='pointerup'&&!d.moved){tap();return}
+ if(e.type==='pointerup'&&!d.moved){
+  if(pocket&&!job&&!reduce.matches){
+   mode='walk';
+   if(e.timeStamp-d.time>=550){doubleAt=-1000;startActivity('nap');return}
+   if(e.timeStamp-doubleAt<330){doubleAt=-1000;contactEnd=eventEnd=0;startActivity('dance');return}
+   doubleAt=e.timeStamp
+  }
+  tap();return
+ }
+ if(pocket&&(!d.moved||reduce.matches||e.type!=='pointerup'||e.timeStamp-d.time>75||Math.hypot(vx,vy)<610)){settlePocket();return}
  const b=bounds();
- if(desktop&&d.moved&&(pocket||reduce.matches||e.timeStamp-d.time>75||Math.hypot(vx,vy)<450)){
+ if(desktop&&!pocket&&d.moved&&(reduce.matches||e.timeStamp-d.time>75||Math.hypot(vx,vy)<450)){
   floorY=y;goal=null;nextWalk=clock+12;dock(bounds());return
  }
  if(reduce.matches){dock(b);return}
@@ -5371,7 +5410,12 @@ button.onkeydown=e=>{
  }
 };
 
+let lastPocketFrame=-100;
 function frame(ms){
+ if(document.hidden||(pocket&&!drag&&mode==='walk'&&act==='rest'&&!job&&ms-lastPocketFrame<31)){
+  requestAnimationFrame(frame);return
+ }
+ lastPocketFrame=ms;
  if(remote){prev=ms;requestAnimationFrame(frame);return}
  const b=bounds(),dt=Math.max(0,Math.min((ms-prev)/1000,.04));prev=ms;clock+=dt;
  if(!lastRail){x=desktop?b.r-92:b.l+.28*(b.r-b.l);y=b.y;}
@@ -5435,7 +5479,7 @@ function frame(ms){
    if(y<42*scale&&vy<0)vy*=-.48;
    if(y>b.h-32*scale&&vy>0){vy*=-.44;squash=1}
    contain(b);
-   if(clock-flight>.83)home(b);
+   if(pocket&&clock-flight>.45)settlePocket();else if(clock-flight>.83)home(b);
  }else if(mode==='return'){
    const duration=Math.min(2.4,1.18+Math.abs(railX-(b.l+b.r)/2)/680);
    const p=clamp((clock-flight)/duration,0,1),u=p*p*(3-2*p);
@@ -5775,6 +5819,9 @@ const root=document.documentElement,key='echoid-perch-active'
 const windows=/^Win/i.test(navigator.userAgentData?.platform||navigator.platform||'')&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 if(!windows){
  toggle.lastChild.textContent='Floating Assistant'
+ try{if(localStorage.getItem('echoid.floating1')==='1'){
+   window.echoidSync.pocket(true);toggle.setAttribute('aria-checked','true')
+ }}catch{}
  toggle.onclick=()=>{
   const orb=document.getElementById('orb54')
   if(!orb||!window.echoidSync?.pocket){note.textContent='Mascot unavailable. Reload the page.';return}
@@ -5785,7 +5832,7 @@ if(!windows){
    toggle.disabled=false
    toggle.setAttribute('aria-checked',String(on))
    note.textContent=on?'Drag ECHOID anywhere on this page.':''
-  },()=>window.echoidSync.pocket(on))
+  },()=>{window.echoidSync.pocket(on);try{localStorage.setItem('echoid.floating1',on?'1':'0')}catch{}})
  }
  return
 }
