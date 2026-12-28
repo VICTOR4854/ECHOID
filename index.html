@@ -3688,6 +3688,10 @@ const vault=(()=>{
         );
 
         const keys=terms(t);
+        // Carry only previously used IDs that are still explicitly shared.
+        const follow=/^(?:like how|why|how so|tell me more|continue|for example|go on|make it shorter|继续|为什么|比如呢|怎么说|举个例子|macam mana|kenapa|contohnya|teruskan)[?？!！.。 ]*$/iu.test(t.trim());
+        const prev=ms[ms.length-2];
+        const carry=new Set(follow&&prev?.role==='assistant'&&Array.isArray(prev.used)?prev.used:[]);
 
         const chosen=live.map(r=>{
 
@@ -3701,7 +3705,7 @@ const vault=(()=>{
 
                 score:
                     n+
-                    (keys.has(r.key)?4:0)+
+                    (carry.has(r.id)?8:0)+(keys.has(r.key)?4:0)+
                     (r.key==='style'?1:0)
             };
 
@@ -3808,6 +3812,38 @@ const vault=(()=>{
 
 })();
 
+// Companion 10.8
+const bond108=(()=>{
+ const key='echoid.bond108';
+ const fresh=()=>({count:0,days:0,day:''});
+ function read(){
+  try{
+   const a=JSON.parse(localStorage.getItem(key));
+   if(a&&Number.isSafeInteger(a.count)&&Number.isSafeInteger(a.days)&&a.count>=0&&a.days>=0&&typeof a.day==='string')return a
+  }catch{}
+  return null
+ }
+ function set(on){
+  try{if(on)localStorage.setItem(key,JSON.stringify(fresh()));else localStorage.removeItem(key)}catch{}
+  return !!read()===on
+ }
+ function level(a){return a.days>=4&&a.count>=20?'regular':a.count>=6?'familiar':'new'}
+ function active(){return window.echoidPet?.habits?.().enabled===true}
+ function note(){
+  const a=read();if(!a||!active())return;
+  const d=new Date().toDateString();
+  if(d!==a.day){a.day=d;a.days++}
+  a.count++;
+  try{localStorage.setItem(key,JSON.stringify(a))}catch{}
+ }
+ function headers(){
+  const a=read();if(!a||!active())return {};
+  const f=window.echoidPet?.tone108?.()||'';
+  const tone=['happy','playful','surprised'].includes(f)?'bright':f==='curious'?'curious':['warm','shy'].includes(f)?'warm':'quiet';
+  return {'X-ECHOID-Companion':level(a)+':'+tone}
+ }
+ return {read,set,level,note,headers}
+})();
 function moodSignal64(text){
  if(!/(?:how (?:are|do|have)|your (?:day|mood)|how.s it going|apa khabar|macam mana|bagaimana|心情|你.*(?:好|感觉|怎么样))/iu.test(text)||text.length>95)return {};
  const pet=window.echoidPet, m=pet?.traits?.(),p=pet?.personality?.();
@@ -3895,7 +3931,7 @@ async function sendMessage(bypass=false) {
     const r = await fetch('/chat', {
       method: 'POST', signal:aborter.signal,
       headers: {
-        'Content-Type': 'application/json', ...moodSignal64(text)
+        'Content-Type': 'application/json', ...moodSignal64(text), ...bond108.headers()
       },
 
       // Send recent messages to the AI
@@ -3941,6 +3977,8 @@ async function sendMessage(bypass=false) {
     if(data.checkin && window.echoidPet?.checkin64)replyFace=window.echoidPet.checkin64(data.checkin);
     else window.echoidPet?.answer(data.reply,wait.dataset.mood,replyFace);
     if(data.calls>0)fixes.target(text);
+    bond108.note();
+    window.echoidPet?.observe108?.(text,data.reply);
     vault.suggest(data.suggestion,text);
     busy=false;
     react('reply',3200);
@@ -4919,6 +4957,7 @@ function wake62(){
  return false
 }
 function reset62(){
+ bond108.set(false);hint108=null;
  habits62=empty62();lastNight62=0;stamp62=Date.now();base58=baseline58();traits={...base58};
  grumpy62=0;lastWake62=-30;taps=0;flings61=[];lastTouch=-10;vibeEnd=softUntil=contactEnd=0;
  if(!job&&clock>=eventEnd)rest(5);
@@ -5089,6 +5128,7 @@ function context95(reply,kind){
  return ''
 }
 function answer(text,mood,faceText){
+ hint108=null;
  const s=String(text||'').trim().slice(0,650);
  let kind=({cozy:'warm',happy:'happy',sad:'sad',annoyed:'annoyed',playful:'playful',shy:'shy',surprised:'surprised',angry:'angry',panic:'panic'})[mood];
  let role=0;
@@ -5199,6 +5239,32 @@ function danceLine94(){
  if(clock-dance94>=8){learn62('rhythm',10);dance94=clock}
  trace94('playful',26);
  return habits62.rhythm>=29?'encore':'dance'
+}
+let allow108=true,hint108=null;
+try{allow108=localStorage.getItem('echoid.ideas108')!=='off'}catch{}
+function observe108(q,answer){
+ hint108=null;
+ if(!allow108||!enabled62||clock<softUntil||remote)return;
+ const lang=/[\u3400-\u9fff]/u.test(q)?1:/\b(awak|saya|boleh|macam|apa|nak|tolong|kenapa|terima|yang|berjaya|bagaimana)\b/i.test(q)?2:0;
+ const t=q+' '+answer.slice(0,450);
+ const key=/\b(debug|python|html|javascript|coding|code|css|kod)\b|编程|代码/i.test(t)?'code':
+ /\b(galaxy|space|starfall|cosmos|stars|universe|angkasa)\b|宇宙|星空/i.test(t)?'stars':
+ /\b(design|logo|layout|typography|reka bentuk)\b|设计|布局/i.test(t)?'design':
+ /\b(study|revision|exam|belajar|peperiksaan)\b|考试|复习/i.test(t)?'study':'';
+ if(key)hint108={key,lang,after:clock+32,expires:Date.now()+145000}
+}
+const thoughts108={
+ code:['What’s the smallest test we could try?','要不要先试一个最小的测试？','Nak cuba satu ujian kecil dulu?'],
+ stars:['What would you name a new constellation?','如果发现新星座，你会取什么名字？','Kalau jumpa buruj baru, nak namakan apa?'],
+ design:['What should catch the eye first?','你希望大家第一眼看到什么？','Apa yang patut menarik perhatian dulu?'],
+ study:['Want a one-question quiz?','要不要来一道小测验？','Nak cuba satu soalan kuiz?']
+};
+function thought108(){
+ if(!allow108||!enabled62||!hint108||clock<hint108.after||Date.now()>hint108.expires||app().sleep||visit93||document.querySelector('dialog[open]'))return false;
+ const {key,lang}=hint108;hint108=null;
+ const line=thoughts108[key][lang];
+ if(line===last92)return false;
+ lines92.starter108=[line];say92('starter108');emotion92('curious',2.5);return true
 }
 function idleLine94(){
  if(app().sleep)return 'night';
@@ -5316,6 +5382,8 @@ function perch93(b,signal,step){
  return step
 }
 function reset93(){end93();next93=clock+10}
+document.getElementById('clear')?.addEventListener('click',()=>{hint108=null;hide92()});
+box.addEventListener('input',()=>{hint108=null});
 box.addEventListener('input',reset93);
 document.addEventListener('visibilitychange',reset93);
 window.addEventListener('resize',reset93);
@@ -5338,7 +5406,7 @@ function update92(){
   else if(app().cooling&&!low92){low92=true;say92('low')}
   else if(draft92>=0&&clock-draft92>21&&box.value&&document.activeElement===box){draft92=-1;say92('slow')}
   else if(vibe==='technical'&&clock<vibeEnd&&!tech92){tech92=true;say92('code')}
-  else if(clock>=idle92&&!box.value&&!app().cooling&&act==='rest')say92(idleLine94())
+  else if(clock>=idle92&&!box.value&&!app().cooling&&act==='rest'&&!thought108())say92(idleLine94())
  }
  if(clock>=vibeEnd)tech92=false
 }
@@ -5542,7 +5610,11 @@ if(controls62){
  panel.innerHTML=`<form method="dialog"><button aria-label="Close" autofocus>×</button></form>
  <h2 id="habitTitle62">Mascot habits</h2>
  <div class="person63"><h3>Personality mix</h3><div class="blend63"></div>
- <p>These shares guide idle activities, not chat replies. The mix starts evenly and shifts with experience.</p>
+ <p>The mix guides idle activities. Familiarity is optional.</p>
+ <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="bond108"> Remember familiarity on this browser</label>
+ <p id="stage108"></p>
+ <p>Stores reply count, days active and last active date locally. Sends only a familiarity level and mood to chat. Turning off clears these counters. Shared memories are separate: use /memories.</p>
+ <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="ideas108" checked> Occasional conversation starters</label><p>Short thoughts appear beside ECHOID, never as sent messages.</p>
  <details><summary>Learned habits</summary><p>Each score fades by half per week. Space, poetry and philosophy replies encourage the Dreamer.</p><div class="scores"></div></details></div>
  <p class="status" role="status"></p>
  <div class="actions"><button type="button">Pause learning</button><button type="button">Reset habits</button></div>`;
@@ -5580,8 +5652,17 @@ if(controls62){
   row.style['--tint63']=['#82ecff','#ffaf89','#fe91be','#beb2ff','#9ae5c8'][i];
   row.style.setProperty?.('--tint63',['#82ecff','#ffaf89','#fe91be','#beb2ff','#9ae5c8'][i]);
   panel.querySelector('.blend63').append(row);blendRows[k]=row
+ } const bondBox=panel.querySelector('#bond108'),stage=panel.querySelector('#stage108'),ideas=panel.querySelector('#ideas108');
+ function refresh108(){
+  const a=bond108.read();bondBox.checked=!!a;
+  stage.textContent=a?'Familiarity: '+bond108.level(a)+' · '+a.count+' replies':'Familiarity off'
  }
+ bondBox.onchange=()=>{const ok=bond108.set(bondBox.checked);refresh108();if(!ok)stage.textContent='Storage unavailable. Check your browser settings.'};
+ ideas.checked=allow108;
+ ideas.onchange=()=>{allow108=ideas.checked;hide92();try{localStorage.setItem('echoid.ideas108',allow108?'on':'off')}catch{}};
+ panel.addEventListener('focusin',refresh108);
  repaint62=()=>{
+  refresh108();
   panel.querySelector('.person63').hidden=!enabled62;
   for(const [k,v] of Object.entries(blend63())){
    blendRows[k].querySelector('b').style.width=v+'%';blendRows[k].querySelector('output').textContent=v+'%'
@@ -5656,7 +5737,7 @@ window.echoidSync={
   if(!job)rest(6)
  }
 };
-window.echoidPet={checkin64(hint){
+window.echoidPet={observe108,tone108(){return button.dataset.feel},checkin64(hint){
  const feel=({sleepy:'sleep',quiet:'warm',upbeat:'happy',playful:'playful',curious:'curious'})[hint]||'warm';
  event55(0,feel,4.5,symbols[feel]);return symbols[feel]
 },personality:blend63,habits:info62,enableHabits:enable62,resetHabits:reset62,cue:cue61,traits:()=>({...traits}),state(name){let i=EchoOrb.names.findIndex(s=>s.toLowerCase()===String(name).toLowerCase());if(i>=0)state(i)},answer,tap,
