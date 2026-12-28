@@ -4617,6 +4617,30 @@ function paint(c,t,state=0,opt={}){
    },.93+.065*wave)
   })
  }
+ if(!state&&fx>0&&!opt.still){
+  const a=age60;
+  if(skyAct==='chart96'){
+   const stars=[[-10,-5],[-7,-9],[-3,-8],[1,-11],[5,-8],[9,-10]];
+   for(let i=0;i<stars.length;i++){
+    const [u,v]=stars[i],p=clamp((a-.46*i)*2.4);
+    if(i&&p){
+     const [l,h]=stars[i-1];
+     for(let j=0;j<8*p;j++)r(l+(u-l)*j/8,h+(v-h)*j/8,.36*fx,.36*fx,'#70aabb')
+    }
+    if(p)diamond(u,v,p*fx*(.9+.23*sin(a*5+i)),i%2?cyan:'#ffd078')
+   }
+  }else if(skyAct==='moon96'){
+   group(7+sin(a*1.2),-7+.7*cos(a*2),-.25,()=>pixels(-2,-2,.62,['..ggg..','.gw....','gw.....','gw.....','gg....g','.ggggg.','..ggg..'],{g:'#ffb244',w:'#fff2bf'}),fx);
+   for(let i=0;i<3;i++)diamond(-8+4*i,-8+sin(a*2+i)*1.4,fx*(.7+.3*cos(a*4+i)),cyan)
+  }else if(skyAct==='juggle96'){
+   for(let i=0;i<3;i++){
+    const p=wrap(a*.68+i/3),u=9*cos(tau*p),v=2-12*Math.abs(sin(tau*p));
+    diamond(u,v,fx*1.35,[cyan,fire,white][i]);r(u-.29,v-.29,.58*fx,.58*fx,white)
+   }
+  }else if(skyAct==='heart96'){
+   group(6,-7-.48*sin(a*2),0,()=>pixels(-2,-2,.58,['.rr.rr.','rwrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'],{r:'#ff9356',w:white}),fx*(1+.08*sin(a*5)))
+  }
+ }
  c.restore();
 }
 root.EchoOrb={paint,names};
@@ -4787,7 +4811,7 @@ function startActivity(kind){
    if(kind==='eclipse')eclipse60=clock+180;
    actEnd=clock+cosmos[kind];return
  }
- actEnd=clock+({scholar:5.9,artist:5.2,trickster:4.7,owl:5.5,dreamer:5.2,coffee:5.1,game:6.25,book:7.2,planet:5.2,scope:6.4,stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
+ actEnd=clock+({chart96:6.2,moon96:5.8,juggle96:5.1,heart96:4,scholar:5.9,artist:5.2,trickster:4.7,owl:5.5,dreamer:5.2,coffee:5.1,game:6.25,book:7.2,planet:5.2,scope:6.4,stretch:2.15,inspect:2.9,balance:1.65,play:4.5,dance:3.75,code:random(5,8),nap:random(7,12),peek:2.6}[kind]||3);
 }
 // Local temperament: no messages, identifiers or network requests.
 function baseline58(){
@@ -5006,6 +5030,7 @@ function chooseActivity(){
   }
  }
  const weights={
+ chart96:12+c*.34,moon96:8+z*.37,juggle96:gentle?0:(e+m)*.31,
  coffee:clock<softUntil||z>75?0:(100-e)*.47+(hour>=6&&hour<11?32:0),
  book:(100-e+c)*.18+(gentle?25:0),
  scope:c*.36+(hour>=18||hour<6?36:0),
@@ -5031,7 +5056,7 @@ function chooseActivity(){
  for(const [kind,w] of Object.entries(weights))if((roll-=w)<0){automatic(kind);return}
  automatic('peek')
 }
-function pose(i){if(i!==stance){stance=i;poseStart=clock}button.dataset.pose=EchoOrb.names[i]}
+function pose(i){if(i!==stance){stance=i;poseStart=clock}if(button.dataset.pose!==EchoOrb.names[i])button.dataset.pose=EchoOrb.names[i]}
 function event55(i,mood,seconds,text=''){
  sitUntil=0;goal=null;afterAct='';
  media61=edit61='';until61=0;keys61=[];
@@ -5045,6 +5070,23 @@ function state(i){
  if(i===6)react58('error',false);
  if(i===3||i===4)react58('happy',false);
  event55(i,['calm','curious','neutral','happy','happy','panic','error'][i],i<3?Infinity:3.2)
+}
+// Companion 9.6 — local conversation cues (9.5)
+function context95(reply,kind){
+ const last=document.querySelectorAll('#log p.mine');
+ const q=(last[last.length-1]?.textContent||'').replace(/^You:\s*/,'').trim().slice(-500);
+ const care=/\b(i(?:'m| am| feel) (?:so |really )?(?:sad|lonely|overwhelmed|anxious|depressed|scared|heartbroken)|my .{1,20} passed away|saya (?:rasa )?(?:sedih|sunyi|takut|kecewa))\b|我(?:好|很|有点)?(?:难过|伤心|孤独|害怕|焦虑)|撑不住了/i.test(q);
+ const retry=/\b(still (?:broken|failing|not working|doesn.t work)|didn.t work|same error|masih (?:gagal|tak boleh))\b|还是不行|依然报错|又出错/i.test(q);
+ const win=/\b(i passed|we did it|finally (?:works|worked)|it works now|dah berjaya|akhirnya berjaya)\b|终于成功|终于好了|我考过了/i.test(q);
+ const thanks=/^(?:thank(?:s| you)|tysm|terima kasih|谢谢|多谢)(?:[\s!,.。！]|$)/i.test(q);
+ if(kind==='panic'||kind==='angry')return '';
+ if(care||kind==='sad')return 'care';
+ if(retry)return 'retry';
+ if(win)return 'win';
+ if(thanks)return 'thanks';
+ if(/\b(good night|selamat malam|sweet dreams)\b|晚安/i.test(q))return 'night';
+ if(/\b(constellations?|galaxies|galaxy|stargazing|galaksi)\b|星座|星空|银河/i.test(reply))return 'stars';
+ return ''
 }
 function answer(text,mood,faceText){
  const s=String(text||'').trim().slice(0,650);
@@ -5063,13 +5105,24 @@ function answer(text,mood,faceText){
  }
  if(kind==='happy'&&achievement)role=3;
  if(kind==='happy'&&done)role=4;
+ const cue95=context95(s,kind);
+ if(cue95==='care'){kind='sad';role=0}
+ else if(cue95==='retry'){kind='curious';role=0}
+ else if(cue95==='win'){kind='happy';role=3}
+ else if(cue95==='thanks'||cue95==='night'){kind='warm';role=0}
  const exact=mappings[faceText]===kind?faceText:'';
  const technical=/```|\b(python|javascript|html|css|function|debug|code|uvicorn|fastapi|nginx|programming)\b|代码|编程|pengaturcaraan/i.test(s);
  vibe=technical&&!['sad','panic','angry'].includes(kind)?'technical':kind;
  const reflective=/\b(astronomy|galax(?:y|ies)|constellations?|stargazing|black holes?|cosmos|universe|poetry|poems?|philosophy|galaksi|alam semesta|falsafah|puisi)\b|星空|宇宙|黑洞|哲学|诗歌/iu.test(s);
  const duration=clamp(3.6+s.length/90,3.7,7.5);
  window.echoReaction?.([kind,role,+technical,+reflective,Math.round(duration*10),Object.keys(mappings).indexOf(exact)].join(','));
- respondTo(kind,role,technical,reflective,duration,exact)
+ respondTo(kind,role,technical,reflective,duration,exact);
+ if(cue95){
+  hide92();quiet92=Math.max(quiet92,eventEnd+3);
+  if(cue95==='care'||cue95==='night')softUntil=clock+48;
+  const prop={thanks:'heart96',care:'heart96',night:'moon96',stars:'chart96',retry:'inspect'}[cue95];
+  if(prop&&!reduce.matches){startActivity(prop);actEnd=eventEnd}
+ }
 }
 function respondTo(kind,role,technical,reflective,duration,exact){
  vibe=technical&&!['sad','panic','angry'].includes(kind)?'technical':kind;
@@ -5355,6 +5408,9 @@ function resolve(){
   else if(status.reaction==='reply'&&status.replyFace){text=status.replyFace;feel=mappings[text]||'neutral';name='reply'}
   else if(status.reaction==='tap'){feel='happy';name='tap'}
   else if(act==='nap'||(act==='rest'&&(status.sleep||(status.idle&&traits.sleepiness>56&&!nightOwl62())))){feel='sleep';name='sleep'}
+  else if(act==='chart96')feel='curious';
+  else if(act==='moon96'||act==='heart96')feel='warm';
+  else if(act==='juggle96')feel='playful';
   else if(act==='gulp')feel=clock-actStart<1.22?'warm':clock-actStart<2.45?'surprised':'shy';
   else if(act==='meteor')feel=clock-actStart<1.76?'curious':'happy';
   else if(act==='portal')feel='playful';
@@ -5462,6 +5518,12 @@ function mind(dt,b){
  else if(act==='stretch')target={x,y:y-65};
  else if(pointer&&clock<stamp&&feel!=='sleep')target=pointer;
  else if(glance)target={x:x+36*gx,y:y+38*gy};
+ if(!reduce.matches&&clock>=eventEnd&&clock>=focus&&!drag){
+  const age96=clock-actStart;
+  if(act==='chart96')target={x:x+clamp(age96*40-50,-50,50),y:y-54};
+  if(act==='juggle96')target={x:x+44*Math.cos(age96*4.273),y:y-32};
+  if(act==='moon96')target={x:x+40,y:y-40}
+ }
  if(visit93)target={x:visit93.tx,y:visit93.ty};
  if(target){
   const dx=target.x-x,dy=target.y-y;
@@ -5677,9 +5739,10 @@ button.onkeydown=e=>{
  }
 };
 
+const coarse96=matchMedia('(pointer: coarse)');
 let lastPocketFrame=-100;
 function frame(ms){
- if(document.hidden||(pocket&&!trip&&!drag&&mode==='walk'&&act==='rest'&&!job&&ms-lastPocketFrame<31)){
+ if(document.hidden||((pocket||coarse96.matches)&&!trip&&!drag&&!visit93&&mode==='walk'&&act==='rest'&&!job&&clock>=focus&&clock>=eventEnd&&clock>=contactEnd&&ms-lastPocketFrame<31)){
   requestAnimationFrame(frame);return
  }
  lastPocketFrame=ms;
