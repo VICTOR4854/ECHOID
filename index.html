@@ -902,14 +902,14 @@ html.echoid-opening-active .mood-glow{opacity:var(--echoid-tag,0)}
     <a class="logo" href="#">ECHOID</a>
     <div class="nav__right">
       <ul class="nav__links">
-        <li><a data-orbit href="/arcade" style="color:#a5f5ff">Arcade</a></li><li><a data-starfall href="/starfall" style="--i:5">Starfall</a></li><li><a href="#story">Story</a></li><li><a href="#platforms">Platforms</a></li><li><a href="#identity">Identity</a></li><li><a href="#contact">Contact</a></li>
+        <li><a data-orbit href="/arcade" style="color:#a5f5ff">Arcade</a></li><li><a data-starfall href="/starfall" style="--i:5">Starfall</a></li><li><a href="/story">Story</a></li><li><a href="#platforms">Platforms</a></li><li><a href="#identity">Identity</a></li><li><a href="#contact">Contact</a></li>
       </ul>
       <a class="cta" href="#join" onclick="document.getElementById('box').focus()">Join up</a>
       <button class="toggle" id="toggle" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu"><span></span><span></span><span></span></button>
     </div>
   </header>
   <div class="mmenu" id="mobileMenu" role="dialog" aria-modal="true" aria-label="Site menu" aria-hidden="true" inert>
-    <a href="#story" style="--i:0">Story</a><a href="#platforms" style="--i:1">Platforms</a><a href="#identity" style="--i:2">Identity</a><a href="#contact" style="--i:3">Contact</a><a data-orbit href="/arcade" style="--i:4;color:#a5f5ff">Arcade</a><a data-starfall href="/starfall" style="--i:5">Starfall</a><a class="mcta" href="#join" style="--i:4">Join up</a>
+    <a href="/story" style="--i:0">Story</a><a href="#platforms" style="--i:1">Platforms</a><a href="#identity" style="--i:2">Identity</a><a href="#contact" style="--i:3">Contact</a><a data-orbit href="/arcade" style="--i:4;color:#a5f5ff">Arcade</a><a data-starfall href="/starfall" style="--i:5">Starfall</a><a class="mcta" href="#join" style="--i:4">Join up</a>
   </div>
   <main class="hero__body">
     <div class="panel">
@@ -3656,7 +3656,39 @@ const vault=(()=>{
         return true;
     }
 
+    function concepts110(text){
+      const s=text.toLowerCase();
+      return [
+       /\b(utar|campus|uni|university|college|universiti|fict)\b|大学|校园|拉曼/,
+       /\b(intern|internship|placement|praktikal|latihan industri)\b|实习/,
+       /\b(hometown|home town|city|reside|live|living|tinggal|bandar)\b|家乡|居住|住在/,
+       /\b(website|webpage|frontend|html|css|web design|laman web)\b|网页|网站/,
+       /\b(code|coding|programming|developer|pengaturcaraan)\b|编程|代码/,
+       /\b(iphone|smartphone|mobile|phone|telefon)\b|手机/,
+       /\b(budget|price|cost|harga|bajet)\b|预算|价钱|价格/,
+       /\b(commute|travel|transit|transport|mrt|bus|pengangkutan)\b|交通|通勤/,
+       /\b(job|employer|career|workplace|office|kerja)\b|职业|工作/,
+       /\b(hobby|hobbies|pastime|hobi)\b|爱好|兴趣/
+      ].map((re,i)=>re.test(s)?i:-1).filter(i=>i>=0)
+    }
+    function pref110(t){
+      if(!/^(?:i prefer|please (?:always |keep |reply |answer |explain )|from now on|always |keep (?:it|your)|以后|我喜欢|请用|saya lebih suka|tolong |mulai sekarang)/iu.test(t))return false;
+      return /\b(short|shorter|brief|concise|detailed|step.by.step|beginner|english|mandarin|chinese|malay|bahasa melayu|ringkas|terperinci|langkah demi langkah)\b|中文|英文|马来文|简短|详细|一步一步/iu.test(t)
+    }
     function offer(p,t){
+      if(t.length<=180&&!/[?？]/.test(t)){
+        if(pref110(t)){
+          button(p,'Remember reply style',()=>save('preference style = '+t));return
+        }
+        if(/^(actually|correction|i no longer|i moved|sebenarnya|其实|更正)|\b(ended last|no longer|already finished)\b|结束了/iu.test(t)){
+          const tags=concepts110(t);
+          const hits=read().filter(a=>a.share===true&&a.key!=='style'&&concepts110(a.key+' '+a.value).some(i=>tags.includes(i)));
+          if(hits.length===1){
+            const a=hits[0];
+            button(p,'Review memory update',()=>save(a.kind+' '+a.key+' = '+t));return
+          }
+        }
+      }
     if(active())return;
 
         if(t.length>180||/[?？]/.test(t)){
@@ -3689,11 +3721,14 @@ const vault=(()=>{
 
         const keys=terms(t);
         // Carry only previously used IDs that are still explicitly shared.
-        const follow=/^(?:like how|why|how so|tell me more|continue|for example|go on|make it shorter|继续|为什么|比如呢|怎么说|举个例子|macam mana|kenapa|contohnya|teruskan)[?？!！.。 ]*$/iu.test(t.trim());
+        const follow=/^(?:why though|such as|give me an example|how about that|那第二个呢|详细说|yang tadi|like how|why|how so|tell me more|continue|for example|go on|make it shorter|继续|为什么|比如呢|怎么说|举个例子|macam mana|kenapa|contohnya|teruskan)[?？!！.。 ]*$/iu.test(t.trim());
         const prev=ms[ms.length-2];
         const carry=new Set(follow&&prev?.role==='assistant'&&Array.isArray(prev.used)?prev.used:[]);
 
+        const topics110=concepts110(t);
         const chosen=live.map(r=>{
+            const related110=concepts110(r.key+' '+r.value).filter(k=>topics110.includes(k)).length;
+
 
             const n=[
                 ...terms(r.key+' '+r.value)
@@ -3705,8 +3740,8 @@ const vault=(()=>{
 
                 score:
                     n+
-                    (carry.has(r.id)?8:0)+(keys.has(r.key)?4:0)+
-                    (r.key==='style'?1:0)
+                    (related110*2)+(carry.has(r.id)?8:0)+(keys.has(r.key)?4:0)+
+                    (r.key==='style'?5:0)
             };
 
         })
