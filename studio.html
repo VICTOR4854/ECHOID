@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ECHOID Studio 14.1</title>
+<title>ECHOID Studio 15.0</title>
 <style>
 :root{color-scheme:dark;--bg:#08090d;--panel:#101115;--border:#34363e;--dim:#b4b6c1;--cyan:#66f4fc;--orange:#ff8b29;--g:clamp(14px,1.6vw,25px);font:clamp(15px,1.21vw,19px)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#f6f6fa;background:var(--bg)}
 *{box-sizing:border-box}body,h1,h2,p{margin:0}body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}[hidden]{display:none!important}a,button,input,textarea,select{font:inherit;color:inherit}button,a,summary,select{cursor:pointer;touch-action:manipulation}button,a{display:inline-flex;gap:.5em;align-items:center;justify-content:center;text-decoration:none}button{background:none;border:0;padding:0}button:disabled{opacity:.5;cursor:default}button:hover:not(:disabled),a:hover,summary:hover{filter:brightness(1.2)}button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
@@ -54,11 +54,27 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 #job{z-index:7}
 @media(max-width:1050px){#devBar{flex-wrap:wrap}#devNote{flex:1 1 100%;text-align:left}}
 @media(max-width:590px){#devBar{display:grid;grid-template-columns:1fr;gap:.45em;padding:.7em}#developer{justify-content:space-between}#devOpts button{flex:1}#devNote{font-size:.78em}#directorName{font-size:.93em}}
+#board{padding:1rem;min-width:0}#board h2{font-size:1.08em}#board svg,#board button,#localDraft{color:var(--cyan)}#board button,#localDraft{font-size:.83rem;min-height:1.65em}
+.fields{margin:1em 0 .7em;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.fields label,#seedBar label{display:block;color:#c1c4ce;font-size:.83rem}
+.fields select,.fields input{font-size:.91rem;color:#fff;background-color:#1a1b20;background-image:none;border:1px solid #393c44;appearance:auto;padding:.48em .55em;margin-top:.35em;height:2.7em;min-width:0}
+.fields>*,#seed{min-width:0}#board #randomSeed{font-size:.78rem;min-height:1em}
+#seedBar{flex-wrap:wrap;gap:.25em}#seedBar label{display:flex;align-items:center;gap:.5em;cursor:pointer}#fixSeed{width:1.05em;height:1.05em;margin:0;accent-color:var(--cyan)}
+#board details{border-bottom:none;margin-top:.7em}#board summary{font-size:.9rem;padding:.75em 1.8em .05em 0}#board summary:after{top:calc(50% - .04em);right:.35em}
+#planTitle{display:inline;color:var(--dim);font-weight:400;margin-left:.55em;font-size:.81rem}
+#parts{display:grid;grid-template-columns:auto 1fr;gap:.65em 1em;font-size:.87rem;margin:1.15em 0 0;line-height:1.45}dt{color:var(--cyan)}dd{margin:0;overflow-wrap:anywhere}
+#hints,#finishNote{font-size:.82rem;color:#ffc38c;line-height:1.45;overflow-wrap:anywhere}#hints:not(:empty),#finishNote:not([hidden]){display:block;margin-top:.75em}
+#reference{flex-wrap:wrap}#reference #thumb{max-width:100%;width:100%;height:auto;max-height:11em;object-fit:contain;background:#08090d}
+#crop{width:100%;padding:0;accent-color:var(--cyan)}#localDraft{color:#c4c8d0}
+#draftMeta{flex-wrap:wrap;gap:.2em .55em}#draftMeta #source{margin-left:auto}#source{color:var(--dim)}
+#reviewMeta{overflow-wrap:anywhere}.editor #draft{height:10em}#recent{flex:0}
+@media(max-width:880px){#board{padding:.9rem;border-radius:9px}#recent{grid-row:3}.fields select,.fields input{font-size:16px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){#board{padding:.8em}.fields{gap:.55rem}#planTitle{margin-left:.25em}#parts{grid-template-columns:1fr;gap:.2em}dd{margin-bottom:.6em}}
 </style>
 </head>
 <body>
 <header><div class="bar">
-<a href="/" class="brand" id="pet" aria-label="ECHOID home"><canvas id="sprite" width="25" height="20"></canvas><b>ECHOID</b> Studio <small>14.1</small></a>
+<a href="/" class="brand" id="pet" aria-label="ECHOID home"><canvas id="sprite" width="25" height="20"></canvas><b>ECHOID</b> Studio <small>15.0</small></a>
 <nav><button id="createTab" aria-pressed="true">Create</button><button id="libraryTab" aria-pressed="false">Library</button></nav>
 <div class="row account"><button id="wallet" title="Demo balances"><i data-i="tokens"></i><span id="count"></span></button><span class="line"></span><button id="prefs" aria-label="Studio settings" title="Studio settings">V</button></div>
 </div></header>
@@ -72,11 +88,11 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 <div><div class="spread"><h1><label for="prompt">Video prompt</label></h1><button class="icon" id="attach" aria-label="Attach reference image" title="Attach a reference image"><i data-i="image"></i></button></div>
 <textarea id="prompt" maxlength="800" placeholder="Describe a subject and what it does…"></textarea>
 <input type="file" accept="image/png,image/jpeg,image/webp" id="file" hidden>
-<div class="spread" id="reference" hidden><img id="thumb" alt="Cropped first frame"><small>First frame</small><button class="icon" id="remove" aria-label="Remove reference"><i data-i="x"></i></button></div>
+<div class="spread" id="reference" hidden><img id="thumb" alt="Cropped first frame"><input id="crop" aria-label="Reposition reference crop" type="range" min="0" max="100" value="50"><small>First frame · Drag to reframe</small><button class="icon" id="remove" aria-label="Remove reference"><i data-i="x"></i></button></div>
 </div>
-<div class="director"><div class="spread"><h2 class="row"><i data-i="spark"></i><span id="directorName">Offline prompt draft</span></h2><button id="toggle" role="switch" aria-label="AI Prompt Director" aria-checked="true"></button></div>
+<div class="director"><div class="spread"><h2 class="row"><i data-i="spark"></i><span id="directorName">Offline prompt draft</span></h2><button id="toggle" role="switch" aria-label="AI Shot Director" aria-checked="true"></button></div>
 <div id="assist"><div id="draftBox"><textarea id="draft" aria-label="Editable Director prompt" maxlength="800" placeholder="Write your own shot or select Direct with Groq."></textarea><button id="edit" class="icon" title="Edit shot" aria-label="Edit shot"><i data-i="pen"></i></button></div>
-<div class="spread"><button id="rewrite"><i data-i="spark"></i><span id="rewriteLabel">Direct with Groq</span></button><small id="source"></small></div></div></div>
+<div class="spread" id="draftMeta"><button id="localDraft">Local draft</button><button id="rewrite"><i data-i="spark"></i><span id="rewriteLabel">Direct with Groq</span></button><small id="source"></small></div></div></div>
 <div><label class="label" for="camera">Camera</label><div class="select" id="cameraRow"><i data-i="camera"></i><select id="camera"><option>Auto</option><option>Side tracking</option><option>Slow push-in</option><option>Low orbit</option><option>Locked shot</option><option>Handheld</option><option>Wide tracking</option><option>Overhead</option></select></div></div>
 <details><summary>Negative prompt</summary><textarea id="avoid" aria-label="Negative prompt" maxlength="180" placeholder="e.g. duplicate subjects, shaky camera"></textarea><small id="negativeNote">Included as text instructions. This model has no separate negative input.</small></details>
 <div><div class="label">Quality</div><div class="toggleSet"><button id="free">Free</button><button id="premium">Premium</button></div></div>
@@ -90,6 +106,23 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 <div class="row" id="transport"><button id="play" class="icon" aria-label="Play"><i data-i="play"></i></button><span id="clock">0:00 / 0:02</span><input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek"><button id="mute" class="icon" aria-label="Mute"><i data-i="sound"></i></button></div></div>
 <div id="meta"><button id="model" title="Studio settings"><i data-i="chip"></i><span id="modelName">Sample MP4</span></button><button id="styleBtn" title="Change style"><i data-i="film"></i><span id="styleTag"></span></button><button id="ratioBtn" title="Change aspect ratio"><i data-i="frame"></i><span id="sizeTag"></span></button><button id="timeBtn" title="Change duration"><i data-i="time"></i><span id="timeTag"></span></button></div>
 </div>
+<section class="card" id="board">
+ <div class="spread"><h2 class="row"><i data-i="camera"></i>Shot direction</h2><button id="resetShot">Reset</button></div>
+ <div class="fields">
+ <label>Subject<select id="profile"><option>Auto</option><option>Vehicle</option><option>Chase</option><option>People</option><option>Wildlife</option><option>Product</option><option>Landscape</option><option>General</option></select></label>
+ <label>Framing<select id="framing"><option>Auto</option><option>Full subject</option><option>Wide</option><option>Close-up</option></select></label>
+ <label>Camera pace<select id="pace"><option>Auto</option><option>Gentle</option><option>Steady</option><option>Fast</option></select></label>
+ <label>Light<select id="light"><option>Auto</option><option>Soft daylight</option><option>Dappled sun</option><option>Golden hour</option><option>Night rim</option><option>Studio softbox</option></select></label>
+ <label>Continuity<select id="continuity"><option>Natural</option><option selected>Strict</option></select></label>
+ <label id="postLabel" hidden>Finish<select id="finish"><option value="Original">Original</option><option value="Detail">Upscale + sharpen</option><option value="Smooth">Upscale + 48 fps</option></select></label>
+ <div class="seedBox"><div class="spread"><label for="seed">Seed</label><button id="randomSeed" title="Choose a new fixed seed">Shuffle</button></div>
+ <input id="seed" type="text" inputmode="numeric" placeholder="Random" maxlength="10" autocomplete="off"></div>
+ </div>
+ <div class="spread" id="seedBar"><label><input type="checkbox" id="fixSeed"> Lock seed</label><button id="frameUse">Use frame as reference</button></div>
+ <small id="finishNote" hidden></small>
+ <details id="breakdown"><summary>Shot plan <small id="planTitle"></small></summary><dl id="parts"></dl></details>
+ <p id="hints" role="status"></p>
+</section>
 <div class="card" id="recent"><div class="spread"><h2 id="recentTitle">Example shots</h2><button id="switchStrip" class="muted"></button></div><div id="strip"></div></div>
 </div>
 </section>
@@ -171,7 +204,8 @@ function photoData(w,h){
  const x=c.getContext('2d'),s=Math.max(w/photo.naturalWidth,h/photo.naturalHeight);
  const width=s*photo.naturalWidth,height=s*photo.naturalHeight;
  x.fillStyle='#101018';x.fillRect(0,0,w,h);
- x.drawImage(photo,(w-width)/2,(h-height)/2,width,height);
+ const crop=Number($('crop').value)/100;
+ x.drawImage(photo,(w-width)*crop,(h-height)*crop,width,height);
  return c.toDataURL('image/jpeg',.93)
 }
 async function validateMovie(blob){
@@ -264,7 +298,7 @@ function settings(focus){
 $('prefs').onclick=$('model').onclick=$('settings').onclick=()=>settings();
 $('styleBtn').onclick=()=>settings('style');$('ratioBtn').onclick=()=>settings('ratio');$('timeBtn').onclick=()=>settings('duration');
 $('toggle').onclick=()=>{enabled=!enabled;sync()};
-function draft(value,label){$('draft').value=value;source=label;sync()}
+function draft(value,label,parts=null){shot=parts;$('draft').value=value;source=label;sync()}
 function changed(force=false){
  if(force||source!=='Edited')draft('','');
  else sync()
@@ -274,7 +308,7 @@ $('prompt').oninput=()=>{
  changed(true)
 };
 $('camera').onchange=$('avoid').oninput=()=>changed();
-$('draft').oninput=()=>{source=$('draft').value.trim()?'Edited':'';$('source').textContent=source};
+$('draft').oninput=()=>{shot=null;source=$('draft').value.trim()?'Edited':'';$('source').textContent=source;showPlan()};
 $('edit').onclick=()=>$('draft').focus();
 $('attach').onclick=()=>$('file').click();
 $('file').onchange=e=>{choose(e.target.files[0]);e.target.value=''};
@@ -290,28 +324,141 @@ async function choose(file){
  try{
   img.src=u;await img.decode();if(id!==imageNumber||modal.open)return;
   if(img.naturalWidth*img.naturalHeight>40000000)return notify('Please use an image under 40 megapixels.');
-  photo=img;changed();sync()
+  photo=img;$('crop').value=restoreCrop??50;restoreCrop=null;changed();sync()
  }catch{notify('Cannot open this image.')}finally{URL.revokeObjectURL(u)}
 }
+const keys=['profile','framing','pace','light','continuity'];
+const seedNumber=()=>crypto.getRandomValues(new Uint32Array(1))[0]%2147483647;
+let shot=null,restoreCrop=null,needsReference=false;
+function lockSeed(n){
+ $('seed').value=String(n??'');$('fixSeed').checked=n!=null;
+}
+function getSeed(){
+ if(!$('fixSeed').checked)return seedNumber();
+ const n=$('seed').value.trim();
+ if(/^\d{1,10}$/.test(n)&&Number(n)<=2147483646)return Number(n);
+ $('seed').focus();notify('Use a whole seed from 0 to 2147483646.');return null
+}
+$('seed').oninput=()=>$('fixSeed').checked=!!$('seed').value.trim();
+$('fixSeed').onchange=()=>lockSeed($('fixSeed').checked?seedNumber():null);
+$('randomSeed').onclick=()=>lockSeed(seedNumber());
+function resetControls(s={}){
+ for(const k of keys)$(k).value=s[k]||(k==='continuity'?'Strict':'Auto');
+ lockSeed(Number.isInteger(s.seed)?s.seed:null);
+ $('finish').value=s.finish||'Original';
+}
+$('resetShot').onclick=()=>{resetControls();$('camera').value='Auto';changed()};
+for(const id of keys)$(id).onchange=()=>changed();
+$('finish').onchange=()=>showPlan();
+$('crop').oninput=()=>$('thumb').src=photoData(...dimensions($('ratio').value,quality()));
+$('frameUse').onclick=()=>{
+ player.pause();
+ if(!player.videoWidth||player.readyState<2)return notify('Play the preview and pause on the frame you want.');
+ const c=document.createElement('canvas');c.width=player.videoWidth;c.height=player.videoHeight;
+ c.getContext('2d').drawImage(player,0,0);
+ c.toBlob(file=>{if(file){$('continuity').value='Strict';choose(file)}},'image/jpeg',.97)
+};
+function classify(b){
+ if(b.profile!=='Auto')return b.profile;
+ const s=b.prompt;
+ if(/\b(chas(?:e[sd]?|ing)|pursu(?:e[sd]?|ing)|pursuit)\b|追逐/i.test(s))return 'Chase';
+ if(/\b(amg|s\s?63|car|vehicle|truck|automobile|coupe|sedan|motorcycle|suv|porsche|mercedes|bmw|ferrari|tesla|audi|lamborghini)\b|汽车|轿车|kereta/i.test(s))return 'Vehicle';
+ if(/\b(child|woman|girl|man|human|people|boy|student|person|actor|dancer|athlete|portrait|runner)\b|女孩|男人|学生/i.test(s))return 'People';
+ if(/\b(cat|kitten|dog|puppy|deer|tiger|horse|bird|wolf|fox|eagle|lion|animal)\b|猫|狗|kucing/i.test(s))return 'Wildlife';
+ if(/\b(bottle|phone|watch|product|perfume|sneaker|ring|jewelry|headphones)\b/i.test(s))return 'Product';
+ if(/\b(landscape|mountains?|forest|ocean|lake|clouds|river|valley|skyline|cityscape)\b/i.test(s))return 'Landscape';
+ return 'General'
+}
+const lamps={'Soft daylight':'Diffuse daylight wraps the subject in soft-edged shadows.', 'Dappled sun':'Sunlight filters through leaves; soft fill reveals shadow detail.', 'Golden hour':'Low amber sunlight outlines the subject, with soft sky fill.', 'Night rim':'Cool rim light separates the silhouette from the dark background.', 'Studio softbox':'A broad softbox draws clean gradients across the surfaces.'};
+const endSentence=s=>s&&!/[.!?。！？]$/.test(s)?s+'.':s;
+const joinShot=p=>Object.values(p).filter(Boolean).join(' ');
+function localPlan(b){
+ const kind=classify(b),car=kind==='Vehicle',p=b.prompt.trim();
+ const still=/\b(parked|motionless|stationary|stopped|stands still|showroom|idling|static display)\b/i.test(p);
+ const unusual=/\b(fly\w*|hover\w*|float\w*|jump\w*|airborne|underwater|levitat\w*)\b/i.test(p);
+ const rolling=car&&!still&&!unusual&&/\b(accelerat\w*|driv\w*|racing|races?|speeds?|speeding|weav\w*|glid\w*|travels?|cruis\w*|moving|roll\w*|drift\w*)\b|行驶|加速|memandu/i.test(p);
+ const road=rolling&&!/\b(road\w*|asphalt|lane|highway|avenue|street|pavement|circuit|track|gravel|off[- ]?road|mud\w*|dirt|trail|sand\w*|snow\w*|ice|field|forest floor|path|bridge|beach|dunes?)\b/i.test(p);
+ const s63=car&&/\bs\s?63\b/i.test(p)&&/\b(amg|mercedes)\b/i.test(p);
+ let action=p.replace(/\bamoured\b/ig,'armoured');
+ if(s63&&!/\b(coup[eé]|convertible|cabriolet|sedan|saloon)\b/i.test(p))action=action.replace(/(?:Mercedes[- ]?)?(?:AMG[- ]?)?S\s?63\b/i,'Mercedes-AMG S 63 four-door sedan');
+ if(b.seconds===2&&action.length>205){
+  const one=action.split(/;|\.\s+(?=[A-Z])|,\s+(?:its |while |with light )/)[0];
+  if(one.length>=32)action=one;
+ }
+ if(road)action=endSentence(action)+' The tires follow a clear asphalt lane.';
+ const forces={Chase:'Both move in the same direction, pursuer behind leader, a clear gap between them.',People:'Weight shifts through the body; hands and gaze follow the action.',Wildlife:'Natural weight transfer carries the movement through the whole body.',Product:'Rigid edges keep their shape as reflections shift with the viewing angle.',Landscape:'Near details and distant layers remain distinct in depth.',General:'Motion follows the subject’s weight and momentum.'};
+ const physics=car?(rolling?'Tires stay planted, wheels turn at road speed and suspension settles over bumps.':still?'Wheels stay still and the body stays planted.':'Movement follows the vehicle’s weight and inertia.'):forces[kind];
+ let cam=b.camera;
+ if(cam==='Auto'){
+  if(/\b(locked|static camera|fixed camera|tripod)\b/i.test(p))cam='Locked shot';
+  else if(/overhead|top.down|bird.s.eye/i.test(p))cam='Overhead';
+  else if(/push.in|dolly in/i.test(p))cam='Slow push-in';
+  else if(/orbit/i.test(p))cam='Low orbit';
+  else if(/handheld/i.test(p))cam='Handheld';
+  else if(rolling||kind==='Chase'||/side.tracking|from the side/i.test(p))cam='Side tracking';
+  else if(kind==='Product'||still)cam='Slow push-in'
+ }
+ const views={'Side tracking':rolling?'Track parallel at wheel height; nearby scenery streaks past.':'Track parallel to the action.', 'Wide tracking':'Follow from a distance.', 'Slow push-in':'Dolly closer on a straight axis.', 'Low orbit':'Arc around the subject at a low angle.'};
+ let camera=views[cam]||cameraText[cam]||'Hold a stable view.';
+ if(b.pace!=='Auto'&&cam!=='Locked shot')camera+=' '+b.pace+' camera movement.';
+ camera+=({'Full subject':' Keep the entire subject visible.',Wide:' Leave space around the action.','Close-up':' Frame fine detail tightly.',Auto:kind==='Chase'?' Keep both in frame.':rolling?' Keep both bumpers visible.':''})[b.framing];
+ const light=lamps[b.light]||(/dappled|sunlit|sunlight/i.test(p)?lamps['Dappled sun']:/night|nocturnal/i.test(p)?lamps['Night rim']:'Retain shadow detail and soft highlights.');
+ const identity={Vehicle:'body shape, wheels and paint',Chase:'both identities and positions relative to each other',Wildlife:'markings and anatomy',People:'faces, clothing and anatomy',Product:'proportions and markings',Landscape:'geography and horizon',General:'forms and colours'};
+ const continuity=(b.mode==='image'?'Match the first frame. ':'')+(b.continuity==='Strict'?'Preserve '+identity[kind]+' throughout. ':'')+'One continuous take.';
+ return {action:endSentence(action),physics,camera,light,continuity}
+}
+function buildLocal(){
+ const b=brief();if(!b.prompt)return notify('Describe the shot first.');
+ const parts=localPlan(b),text=joinShot(parts);
+ if(text.length>800)return notify('Shorten the brief or edit the draft manually. Nothing was truncated.');
+ draft(text,'Local draft',parts)
+}
+$('localDraft').onclick=buildLocal;
+function showPlan(){
+ const b=brief(),kind=classify(b);
+ $('postLabel').hidden=testing()||!serverInfo?.finish;
+ $('finishNote').hidden=$('postLabel').hidden||$('finish').value==='Original';
+ $('finishNote').textContent='Server post-processing · up to 2×, longest edge capped at 1920 px.'+($('finish').value==='Smooth'?' Interpolated frames may show motion artifacts.':'');
+ $('pace').disabled=b.camera==='Locked shot';
+ $('planTitle').textContent=kind+' · '+b.seconds+'s'+(b.mode==='image'?' · First frame':'');
+ $('parts').replaceChildren();
+ const entries=enabled&&shot?shot:{prompt:enabled&&$('draft').value.trim()||b.prompt||'Add a prompt to start.'};
+ for(const [k,v] of Object.entries(entries)){
+  const term=document.createElement('dt'),value=document.createElement('dd');
+  term.textContent=k[0].toUpperCase()+k.slice(1);value.textContent=v;$('parts').append(term,value)
+ }
+ const notes=[];
+ if(b.mode==='text'&&kind==='Vehicle')notes.push('For an exact model, attach a photo from the intended angle.');
+ if(b.seconds===2&&b.prompt.length>290&&!shot)notes.push('For 2s, choose one action or build a shorter draft.');
+ if(source==='Edited'&&enabled)notes.push('Manual draft in use. Redraft to apply new direction.');
+ if(!enabled)notes.push('Director off. Only the prompt, camera and exclusions apply to the text.');
+ $('hints').textContent=notes.join(' ');
+}
+function finalPrompt(input,b){
+ const cam=!enabled&&b.camera!=='Auto'?cameraText[b.camera]:'';
+ return [input,cam,b.avoid?'Avoid: '+b.avoid:''].filter(Boolean).join(' ')
+}
+
 function brief(){
- return {prompt:$('prompt').value.trim(),avoid:$('avoid').value.trim(),mode:photo?'image':'text',style:$('style').value,ratio:$('ratio').value,seconds:duration(),camera:$('camera').value}
+ return {...Object.fromEntries(keys.map(k=>[k,$(k).value])),prompt:$('prompt').value.trim(),avoid:$('avoid').value.trim(),mode:photo?'image':'text',style:$('style').value,ratio:$('ratio').value,seconds:duration(),camera:$('camera').value,crop:Number($('crop').value)}
 }
 function direct(){
  const b=brief();
+ if(!testing()&&serverInfo&&!serverInfo.director)return buildLocal();
  if(testing()){
   if(!b.prompt){$('prompt').focus();return notify('Enter a prompt to draft a shot.')}
-  draft(offlineDraft(b),'Offline draft');return
+  return buildLocal()
  }
  if(!b.prompt){$('prompt').focus();return notify('Describe your video first.')}
- dialog('AI Prompt Director','Send the prompt, exclusions and shot settings to Groq for an editable draft? Your reference image stays here. No video tokens used.','Write draft',async()=>{
+ dialog('AI Shot Director','Send the prompt, exclusions and shot settings to Groq for an editable draft? Your reference image stays here. No video tokens used.','Write draft',async()=>{
   const code=access();if(!code)return;
   const id=++requestID;
   $('ok').disabled=true;$('ok').textContent='Directing…';$('error').hidden=true;
   try{
-   const data=await post('direct',code,b);
+   const data=await post('direct',code,{...b,pace:b.camera==='Locked shot'?'Auto':b.pace});
    if(id!==requestID)return;
    if(typeof data.draft!=='string'||!data.draft.trim()||data.draft.length>800)throw new JobError('Invalid Director draft.');
-   memoryCode=code;$('lock').hidden=false;draft(data.draft,'Groq draft');closeModal();$('draft').focus();$('draft').scrollTop=0;
+   memoryCode=code;$('lock').hidden=false;draft(data.draft,'Groq draft',data.shot);closeModal();$('draft').focus();$('draft').scrollTop=0;
    notify('Draft ready. Review or edit it before generating.')
   }catch(e){
    if(id!==requestID)return;
@@ -328,19 +475,23 @@ function generate(){
  if(cost()>balances[plan])return wallet();
  const b=brief();
  if(!b.prompt){$('prompt').focus();return notify('Describe your video first.')}
+ if(enabled&&source==='Saved plan'&&shot&&b.mode!=='image'&&needsReference)return notify('Reattach your reference or redraft the shot.');
  if(enabled&&!$('draft').value.trim())return direct();
  const input=enabled?$('draft').value.trim():b.prompt;
- const prompt=[input,cameraText[b.camera],b.avoid?'Avoid: '+b.avoid:''].filter(Boolean).join(' ');
+ const prompt=finalPrompt(input,b);
+ const seed=getSeed();if(seed===null)return;
+ const finish=$('postLabel').hidden?'Original':$('finish').value;
+ if(serverInfo?.version!==15)return notify('Studio 15 server required. Check deployment and reopen live mode.');
  if(prompt.length>800)return notify('Shorten the shot or exclusions by '+(prompt.length-800)+' characters.');
- const spec={mode:b.mode,prompt,quality:quality(),seconds:b.seconds,ratio:b.ratio,style:b.style};
+ const spec={mode:b.mode,prompt,seed,finish,quality:quality(),seconds:b.seconds,ratio:b.ratio,style:b.style};
  if(photo)spec.image=photoData(...dimensions(b.ratio,quality()));
  $('reviewImg').hidden=!photo;
  if(photo)$('reviewImg').src=spec.image;
- $('reviewMeta').textContent=[b.style,$('sizeTag').textContent,b.seconds+'s',cost()+' demo tokens'].join(' · ');
+ $('reviewMeta').textContent=[b.style,$('sizeTag').textContent,b.seconds+'s','Seed '+seed,finish,cost()+' demo tokens'].join(' · ');
  $('reviewText').textContent=prompt+'\n'+looks[b.style]+' Ambient sound only. No music or soundtrack.';
  dialog('Review video','Send this shot'+(photo?' and the cropped reference':'')+' to the public Lightricks Space on Hugging Face? Files may be cached there. Don’t send private material.','Generate',()=>{
   const code=access();if(!code||activeJob)return;
-  const info={...b,original:b.prompt,prompt,quality:quality(),directed:enabled?input:'',director:enabled};
+  const info={...b,seed,finish,shot:enabled?shot:null,original:b.prompt,prompt,quality:quality(),directed:enabled?input:'',director:enabled};
   closeModal();startJob(spec,info,code)
  },'review',true)
 }
@@ -383,11 +534,11 @@ function preview(item){
  for(const t of $('strip').children)t.classList.toggle('selected',t.dataset.id===String(item.id))
 }
 function loadShot(s){
- removePhoto();enabled=s.director!==false;plan=s.plan||plan;
+ removePhoto();needsReference=s.mode==='image';restoreCrop=needsReference?s.crop:null;resetControls(s);enabled=s.director!==false;plan=s.plan||plan;
  $('prompt').value=s.original||s.prompt;$('avoid').value=s.avoid||'';
  $('camera').value=s.camera||'Auto';$('style').value=s.style||'Cinematic';
  $('ratio').value=s.ratio||'16:9';$('duration').value=s.aiLength===5?'5':'2';
- draft(s.draft||s.directed||'',s.concept?'Example':s.directed?'Edited':'');
+ draft(s.draft||s.directed||'',s.concept?'Example':s.directed?(s.shot?'Saved plan':'Edited'):'',s.shot||null);
  if(s.mode==='image'&&s.engine!=='simulation')notify('Attach your reference again to reuse this shot.');
  persist()
 }
@@ -423,7 +574,7 @@ function draw(){
   const url=urlFor(s),link=article.querySelector('a'),vid=article.querySelector('video');
   vid.src=url+'#t=0.05';link.href=url;link.download='ECHOID-'+s.id+(s.blob.type.includes('mp4')?'.mp4':'.webm');
   article.querySelector('p').textContent=s.original||s.prompt;
-  article.querySelector('small').textContent=[statusName(s),s.shape||s.quality+'p',(s.seconds||s.duration)+'s',s.ephemeral?'Tab only':'Expires '+new Date(s.expires).toLocaleDateString()].join(' · ');
+  article.querySelector('small').textContent=[statusName(s)+(Number.isInteger(s.seed)?' · Seed '+s.seed:'')+(s.finish&&s.finish!=='Original'?' · '+s.finish:''),s.shape||s.quality+'p',(s.seconds||s.duration)+'s',s.ephemeral?'Tab only':'Expires '+new Date(s.expires).toLocaleDateString()].join(' · ');
   const [reuse,del]=article.querySelectorAll('button');
   reuse.onclick=()=>{vid.pause();useShot(s)};
   del.onclick=()=>{vid.pause();dialog('Delete clip?','This removes the saved clip from this browser.','Delete',async()=>{
@@ -560,7 +711,7 @@ async function collect(j){
   for(;;){
    const state=await readJob(j);
    if(j.discard)throw Error();
-   if(state.state==='done')break;
+   if(state.state==='done'){if(state.finish&&state.finish!==info.finish)info.skippedFinish=true;info.finish=state.finish||'Original';break}
    if(state.state!=='running')throw new JobError(state.stage||'Generation failed.');
    stage(j,state.stage);await wait(j,2500)
   }
@@ -576,7 +727,7 @@ async function collect(j){
   if(!item.ephemeral)release(ticket);
   balances[chargedPlan]=Math.max(0,balances[chargedPlan]-amount);persist();
   items.push(item);stop(j);showExamples=false;preview(item);draw();
-  notify(item.ephemeral?'Storage unavailable. Download this clip before leaving the tab.':'Saved to Library · '+item.shape)
+  notify(item.skippedFinish?'Finishing failed. Original available — download it now.':item.ephemeral?'Storage unavailable. Download this clip before leaving the tab.':'Saved to Library · '+item.shape)
  }catch(e){fail(j,e)}
 }
 async function startJob(spec,info,code){
@@ -584,6 +735,7 @@ async function startJob(spec,info,code){
  stage(j,'Submitting scene');
  try{
   const ticket=await post('jobs',code,spec);
+  if(ticket.seed!==undefined)info.seed=ticket.seed;
   if(!validTicket(ticket))throw new JobError('Invalid ticket. Check the server before submitting again.');
   memoryCode=code;$('lock').hidden=false;
   j.record.ticket={id:ticket.id,key:ticket.key};remember(j);stage(j,'Checking GPU queue');
@@ -606,6 +758,7 @@ const isTest=x=>['simulation','local-preview'].includes(x.engine);
 const statusName=x=>x.engine==='simulation'?'Simulation':x.engine==='local-preview'?'Local preview':x.engine==='ai'?'AI video':'Classic';
 function testUI(){
  const dev=testing(),sim=engine==='simulation';
+ $('localDraft').hidden=dev;showPlan();
  $('developer').setAttribute('aria-checked',String(dev));
  $('devOpts').hidden=!dev;
  $('devBar').classList.toggle('live',!dev);
@@ -613,7 +766,7 @@ function testUI(){
  $('local').setAttribute('aria-pressed',engine==='local-preview');
  $('devNote').textContent=!dev?'Live generation uses provider quota.':sim?'Replay a built-in MP4 to test the workflow.':'Animate a photo or example still in this browser.';
  $('modelName').textContent=!dev?'LTX-2.5':sim?'Sample MP4':'Canvas';
- $('directorName').textContent=dev?'Offline prompt draft':'AI Prompt Director';
+ $('directorName').textContent=dev?'Shot director':'AI shot director';
  $('draft').placeholder=dev?'Write a shot or build an offline draft.':'Write your own shot or select Direct with Groq.';
  $('wallet').disabled=dev;$('wallet').title=dev?'No provider quota or demo tokens used':'Demo balances';
  $('balances').hidden=dev;$('classic').hidden=dev||!serverInfo?.classic;
@@ -623,7 +776,12 @@ function testUI(){
  $('developer').disabled=$('simulation').disabled=$('local').disabled=!!(run||activeJob);
  $('stopTest').hidden=!run;
  $('jobView').hidden=!!run;
+ if(!dev){
+  $('rewrite').hidden=!!serverInfo&&!serverInfo.director;
+  $('rewriteLabel').textContent=source==='Groq draft'?'Redraft with Groq':'Direct with Groq'
+ }
  if(dev){
+  $('rewrite').hidden=false;
   $('rewriteLabel').textContent='Build offline draft';
   $('makeText').textContent=run?'Testing…':sim?'Run simulation  ·  0 tokens':'Render preview  ·  0 tokens';
  }
@@ -633,7 +791,7 @@ function setEngine(next){
  if(activeJob||run)return;
  engine=next;
  if(testing()){memoryCode='';$('lock').hidden=true}
- if(source==='Offline draft')draft('','');
+ if(!testing())serverInfo=null;
  sync();
  if(!testing()){
   resume();
@@ -641,8 +799,8 @@ function setEngine(next){
    serverInfo=c;if(testing())return;
    testUI();
    if(!c.ready)notify('Video bridge not configured. Check the server settings.');
-   else if(c.version!==14)notify('Install the Studio 14 backend to use Director.');
-   else if(!c.director)notify('Groq is not configured. Turn off Director to generate without it.')
+   else if(c.version!==15)notify('Install the Studio 15 backend to use Director.');
+   else if(!c.director)notify('Groq is not configured. Select Local draft instead.')
   }).catch(()=>{if(!testing())notify('Studio server unavailable. You can still test offline.')})
  }
 }
@@ -653,10 +811,6 @@ $('developer').onclick=()=>{
  if(location.protocol==='file:')return notify('Live generation is available only on your ECHOID /studio server.');
  dialog('Switch to live generation?','Groq drafts and Hugging Face video jobs use provider quota. Each request still requires review.','Enable live mode',()=>{closeModal();setEngine('live')})
 };
-function offlineDraft(b){
- const camera=cameraText[b.camera]||'Frame the action in one continuous shot.';
- return [b.prompt,camera,'Keep the subjects and their positions consistent.',looks[b.style],b.avoid?'Avoid: '+b.avoid:''].filter(Boolean).join(' ').slice(0,800)
-}
 function selectedConcept(){
  if(selected?.concept)return selected;
  return concepts.find(c=>c.id===selected?.sampleId)||concepts[0]
@@ -670,20 +824,22 @@ function testReview(){
  if(run||activeJob||!testing())return;
  const b=brief(),sample=selectedConcept(),sim=engine==='simulation',image=photo;
  const [w,h]=dimensions(b.ratio,quality());
- const directed=enabled?($('draft').value.trim()||offlineDraft(b)):'';
- if(enabled&&!$('draft').value.trim()&&b.prompt)draft(directed,'Offline draft');
- const text=directed||b.prompt||sample.prompt;
+ if(enabled&&!$('draft').value.trim()&&b.prompt){buildLocal();if(!$('draft').value.trim())return}
+ const directed=enabled?$('draft').value.trim():'';
+ const text=finalPrompt(directed||b.prompt||sample.prompt,b);
+ const seed=getSeed();if(seed===null)return;
+ if(text.length>800)return notify('Shorten the draft or exclusions by '+(text.length-800)+' characters.');
  $('reviewText').textContent=text;
  $('reviewImg').hidden=false;
  $('reviewImg').src=!sim&&image?photoData(w,h):sample.poster;
  $('reviewMeta').textContent=(sim?'Sample MP4 · 896 × 512 · 2s':b.style+' · '+w+' × '+h+' · '+b.seconds+'s')+' · 0 tokens';
- const record={...b,original:b.prompt||sample.prompt,prompt:text,directed,director:enabled,plan,engine,sampleId:sample.id,
+ const record={...b,seed,shot:enabled?shot:null,original:b.prompt||sample.prompt,prompt:text,directed,director:enabled,plan,engine,sampleId:sample.id,
   aiLength:b.seconds,aiDetail:quality(),quality:'720',duration:'5',scene:0};
  dialog(sim?'Simulate a video job':'Render locally',sim?
   'Tests progress, playback, saving and downloads using the selected 2-second example. Text, uploads and output settings do not change this sample.':
   'Creates a silent camera animation from the image shown, not AI footage. Keep this tab visible while recording.',
   sim?'Run simulation':'Render preview',()=>{
-   closeModal();startTest(record,sample,image,w,h)
+   if(!sim&&image)record.frame=$('reviewImg').src;closeModal();startTest(record,sample,image,w,h)
   },'review')
 }
 function testStage(j,msg){
@@ -709,7 +865,8 @@ function simulate(j,sample){
 const filters={'Cinematic':'none','Warm film':'sepia(.33) saturate(1.3) brightness(1.05)','Monochrome':'grayscale(1) contrast(1.13)','Cool night':'hue-rotate(20deg) saturate(.83) brightness(.78)','Vivid':'saturate(1.65) contrast(1.12)'};
 function paintShot(c,img,b,t){
  const w=c.canvas.width,h=c.canvas.height;
- const u=t*t*(3-2*t),a=2*Math.PI*t;
+ const progress=b.pace==='Fast'?1-(1-t)**2:b.pace==='Gentle'?t*t:t;
+ const u=progress*progress*(3-2*progress),a=2*Math.PI*progress;
  let x=.5,y=.5,z=1,rot=0;
  switch(b.camera){
  case 'Locked shot':break;
@@ -721,9 +878,12 @@ function paintShot(c,img,b,t){
  case 'Slow push-in':z=1+.15*u;break;
  default:z=1.015+.09*u;x=.28+.44*u;
  }
+ if(b.framing==='Close-up')z*=1.3;
+ if(b.framing==='Wide'||b.framing==='Full subject')z=1+(z-1)*.48;
  const k=Math.max(w/img.naturalWidth,h/img.naturalHeight)*z,W=img.naturalWidth*k,H=img.naturalHeight*k;
  c.save();c.translate(w/2,h/2);c.rotate(rot);
- if('filter' in c)c.filter=filters[b.style]||'none';
+ const grade={'Soft daylight':'brightness(1.08)','Dappled sun':'contrast(1.1) brightness(1.04)','Night rim':'brightness(.75) saturate(.9)','Golden hour':'sepia(.25) saturate(1.15)','Studio softbox':'contrast(.95) brightness(1.1)'};
+ if('filter' in c)c.filter=[filters[b.style],grade[b.light]].filter(v=>v&&v!=='none').join(' ')||'none';
  c.drawImage(img,(w-W)*x-w/2,(h-H)*y-h/2,W,H);
  c.restore()
 }
@@ -780,7 +940,7 @@ async function startTest(record,sample,img,w,h){
   await ready;
   if(j.cancelled)return;
   const sim=record.engine==='simulation';
-  if(!sim&&!img){img=new Image();img.src=sample.poster;await img.decode()}
+  if(!sim){img=new Image();img.src=record.frame||sample.poster;delete record.frame;await img.decode()}
   if(j.cancelled)return;
   const blob=sim?await simulate(j,sample):await recordShot(j,img,w,h);
   if(j.cancelled)return;
@@ -794,7 +954,16 @@ async function startTest(record,sample,img,w,h){
  finally{if(j.cancelled)notify('Test cancelled.');run=null;$('job').hidden=true;sync()}
 }
 
+function moveControls(){
+ const board=$('board');
+ if(!board.parentElement)return;
+ if(innerWidth<=880)$('make').before(board);
+ else $('recent').before(board);
+}
+const narrow=matchMedia('(max-width:880px)');
+narrow.addEventListener?.('change',moveControls);
 function setup(){
+ moveControls();
  loadShot(concepts[0]);preview(concepts[0]);
  ready.then(()=>{
   draw();
