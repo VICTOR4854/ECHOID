@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0d10">
-<meta name="echoid-studio" content="13.1">
+<meta name="echoid-studio" content="13.1.1">
 <title>ECHOID Studio · Video maker</title>
 <style>
 :root{color-scheme:dark;--bg:#0c0d10;--surface:#16171b;--line:#2d2e34;--muted:#a6a7b0;--ink:#f6f5f7;--orange:#ff944d;--warm:#ffb273;--raised:#202126;font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg)}
@@ -45,6 +45,11 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 #aiSettings button{min-width:0}#aiSettings .seg{gap:4px}.form{gap:17px}
 #engineAI svg{color:var(--orange)}#toSendMeta{font-size:12px}#waitingAI progress{margin:23px auto}
 @media(max-width:480px){#approveAI .row,#failedAI .row{flex-direction:column}.settings{display:grid;grid-template-columns:1fr}}
+#jobPanel{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 17px;background:#1d1917;border:1px solid #65412b;border-radius:14px;margin-bottom:18px}
+#jobLabel{font-size:13px;overflow-wrap:anywhere}#jobTime{color:var(--warm);font-variant-numeric:tabular-nums}
+#jobView{font-size:13px;color:var(--warm);flex:none;padding:6px}
+#jobPanel .row{flex-wrap:wrap;gap:5px 12px}#abandon,#retryCheck{margin-top:14px;min-height:34px}
+#discardNote .between button{width:auto;height:42px;padding:0 12px}#discardJob{color:#ffad9e}#discardNote{border-top:1px solid var(--line);margin-top:16px}
 </style>
 </head>
 <body>
@@ -55,6 +60,7 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 </div></header>
 <main>
 <div class="between heading"><div class="row"><h1 id="heading">Video maker</h1><button id="badge" class="plan">Free</button></div><button id="help" class="text"><i data-i="info"></i>How it works</button></div>
+<div id="jobPanel" hidden><div class="row"><span id="jobTime"></span><span id="jobLabel" role="status"></span></div><button id="jobView">View progress</button></div>
 <section class="layout" id="create">
 <div class="form card">
 <div class="seg" role="group" aria-label="Video engine"><button id="engineAI" aria-pressed="true"><i data-i="spark"></i>AI video</button><button id="engineLocal" aria-pressed="false"><i data-i="film"></i>Local preview</button></div>
@@ -91,7 +97,8 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 <p>Send this prompt, style and any reference shown above to the public Lightricks Space on Hugging Face. Files may be cached there. Don’t send private material.</p>
 <div id="access" hidden><label for="studioCode" class="label">Private Studio code</label><input type="password" id="studioCode" placeholder="Not your Hugging Face token" maxlength="128" autocomplete="off" spellcheck="false"><small>Uses the server owner’s GPU quota. Use a free account only.</small></div>
 <p id="apiStatus" role="status"></p><div class="row"><button class="secondary wide" data-close>Cancel</button><button id="launch" class="primary wide" disabled>Generate</button></div></dialog>
-<dialog id="waitingAI" aria-labelledby="waitTitle"><div class="between"><h2 id="waitTitle">Creating your video</h2><span id="aiTimer"></span></div><progress aria-label="Waiting for the model"></progress><h3 role="status" id="phase"></h3><p>Keep this tab open. Stopping here may not cancel a job already sent to the GPU.</p><button class="secondary wide" id="stopAI">Stop waiting</button></dialog>
+<dialog id="waitingAI" aria-labelledby="waitTitle"><div class="between"><h2 id="waitTitle">Creating your video</h2><span id="aiTimer"></span></div><progress aria-label="Waiting for the model"></progress><h3 role="status" id="phase"></h3><p id="waitNote"></p><button id="hideProgress" class="secondary wide">Hide progress</button><button hidden class="text wide" id="retryCheck">Reconnect now</button><button class="text wide" id="abandon">Discard video…</button>
+<div id="discardNote" hidden><p>Discard this job? You’ll lose the result. Hugging Face may still use GPU quota.</p><div class="between"><button class="secondary" id="keepJob">Keep video</button><button id="discardJob">Discard job</button></div></div></dialog>
 <dialog id="failedAI" aria-labelledby="errorTitle"><h2 id="errorTitle">Video not saved</h2><p id="failure"></p><p>No Studio tokens deducted.</p><div class="row"><button data-close class="secondary wide">Close</button><button id="retryAI" class="primary wide">Review again</button></div></dialog>
 <dialog id="plans" aria-labelledby="plansTitle"><div class="between"><h2 id="plansTitle">Choose your plan</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
 <p>Plans and tokens are simulated. Neither plan increases the Hugging Face GPU quota.</p><div class="tiers">
@@ -354,7 +361,7 @@ async function chooseImage(f){
  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>10485760){notify('Use a JPG, PNG or WebP smaller than 10 MB.');return}
  const id=++imageNumber,im=new Image(),tmp=URL.createObjectURL(f);
  try{
-  im.src=tmp;await im.decode();if(id!==imageNumber||renderJob||activeJob||studioSetup)return;
+  im.src=tmp;await im.decode();if(id!==imageNumber||renderJob||studioSetup)return;
   if(im.naturalWidth*im.naturalHeight>40000000){notify('Please choose an image under 40 megapixels.');return}
   photo=im;const t=document.createElement('canvas');t.width=96;t.height=96;t.getContext('2d').drawImage(im,0,0,96,96);
   $('thumb').src=t.toDataURL();$('thumb').hidden=false;$('uploadLabel').textContent='Replace image';
@@ -467,6 +474,7 @@ document.addEventListener('visibilitychange',()=>{
  }
 });
 $('make').onclick=async()=>{
+ if(activeJob){show('waitingAI');return}
  if(isAI()){await review();return}
  if(renderJob)return;
  if(balances[plan]<cost()){wallet();return}
@@ -513,7 +521,6 @@ function dimensions(ratio,quality){
  return [w,h]
 }
 function selectEngine(name){
- if(activeJob)return;
  engine=name;refresh()
 }
 $('engineAI').onclick=()=>selectEngine('ai');
@@ -545,7 +552,7 @@ async function api(path,options={}){
  const result=await fetch('/studio-api/'+path,{cache:'no-store',redirect:'error',credentials:'omit',...options});
  if(!result.ok){
   const body=await result.json().catch(()=>null);
-  throw new JobError(typeof body?.detail==='string'?body.detail:'Studio API returned HTTP '+result.status+'. Check the server deployment.')
+  const error=new JobError(typeof body?.detail==='string'?body.detail:'Studio API returned HTTP '+result.status+'. Check the server deployment.');error.status=result.status;throw error
  }
  return result
 }
@@ -588,12 +595,6 @@ async function review(){
 $('approveAI').onclose=()=>{$('studioCode').value='';$('toSendImage').removeAttribute('src');studioSetup=null};
 $('studioCode').onkeydown=e=>{if(e.key==='Enter'&&!$('launch').disabled)startAI()};
 $('launch').onclick=startAI;
-function stopAI(){
- if(!activeJob||activeJob.saving)return;
- activeJob.controller.abort()
-}
-$('stopAI').onclick=stopAI;
-$('waitingAI').oncancel=e=>{e.preventDefault();stopAI()};
 async function validateMovie(blob){
  if(blob.size<1024||blob.size>67108864||blob.type!=='video/mp4')throw new JobError('Invalid video file. No demo tokens used.');
  const bytes=new Uint8Array(await blob.slice(4,8).arrayBuffer());
@@ -610,9 +611,149 @@ async function validateMovie(blob){
   return {w:media.videoWidth,h:media.videoHeight,seconds:Math.round(media.duration*10)/10}
  }finally{media.onloadedmetadata=media.onerror=null;media.removeAttribute('src');media.load();URL.revokeObjectURL(url)}
 }
-function cleanupJob(ticket){
- if(!ticket)return;
- api('jobs/'+ticket.id,{method:'DELETE',headers:{'X-Video-Key':ticket.key}}).catch(()=>{})
+// 13.1.1: viewing progress is independent from the life of the server job.
+const sessionKey='echoid.studio.job.1311';
+function validTicket(t){
+ return t&&typeof t.id==='string'&&/^[a-f0-9]{32}$/.test(t.id)&&typeof t.key==='string'&&/^[a-zA-Z0-9_-]{32,64}$/.test(t.key)
+}
+function remember(job){
+ // Never persist the Studio code, reference image or provider credential.
+ try{sessionStorage.setItem(sessionKey,JSON.stringify(job.record))}catch{
+  $('waitNote').textContent='Session storage is unavailable. Keep this tab open without refreshing.'
+ }
+}
+function forget(){try{sessionStorage.removeItem(sessionKey)}catch{}}
+function stage(job,text){
+ if(activeJob!==job)return;
+ $('phase').textContent=text;$('jobLabel').textContent=text
+}
+function clock(job){
+ const seconds=Math.max(0,Math.floor((Date.now()-job.record.start)/1000));
+ const t=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+ $('aiTimer').textContent=t;$('jobTime').textContent=t
+}
+function minimize(){
+ if($('waitingAI').open)$('waitingAI').close()
+}
+$('hideProgress').onclick=minimize;
+$('waitingAI').oncancel=e=>{e.preventDefault();minimize()};
+$('jobView').onclick=()=>{if(activeJob)show('waitingAI')};
+$('abandon').onclick=()=>{
+ if(!activeJob||activeJob.saving||!activeJob.record.ticket)return;
+ $('discardNote').hidden=false;$('abandon').hidden=true;
+};
+function resetDiscard(){
+ $('discardNote').hidden=true;$('abandon').hidden=false
+}
+$('keepJob').onclick=resetDiscard;
+$('discardJob').onclick=()=>{
+ const job=activeJob;
+ if(!job||job.saving||!job.record.ticket)return;
+ job.discard=true;job.controller.abort();
+ if(job.resume)job.resume()
+};
+function startTracker(record,resuming=false){
+ const job={record,saving:false,controller:new AbortController(),discard:false};
+ activeJob=job;
+ $('make').disabled=true;$('jobPanel').hidden=false;$('retryCheck').hidden=true;
+ $('abandon').disabled=!record.ticket;resetDiscard();
+ $('waitNote').textContent='You can hide this window and keep working in this tab. Your video will appear in My creations.';
+ stage(job,resuming?'Reconnecting to your video':'Submitting your scene');
+ clock(job);job.timer=setInterval(()=>clock(job),1000);
+ if(!resuming)show('waitingAI');
+ return job
+}
+function stopTracker(job){
+ clearInterval(job.timer);
+ if(activeJob!==job)return;
+ activeJob=null;minimize();$('jobPanel').hidden=true;$('make').disabled=false;
+ $('retryCheck').hidden=true;resetDiscard();
+}
+function release(ticket){
+ if(validTicket(ticket))api('jobs/'+ticket.id,{method:'DELETE',headers:{'X-Video-Key':ticket.key}}).catch(()=>{})
+}
+function wait(job,ms){
+ return new Promise(resolve=>{
+  const finish=()=>{clearTimeout(timer);job.resume=null;resolve()};
+  const timer=setTimeout(finish,ms);job.resume=finish;
+  if(job.discard)finish()
+ })
+}
+$('retryCheck').onclick=()=>activeJob?.resume?.();
+window.addEventListener('online',()=>activeJob?.resume?.());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)activeJob?.resume?.()});
+async function readJob(job,video=false){
+ // Retry reads only. Never repeat a submission in response to a network failure.
+ const {ticket}=job.record;
+ const signal=job.controller.signal;
+ let failures=0;
+ while(!signal.aborted){
+  const local=new AbortController(),stop=()=>local.abort();
+  signal.addEventListener('abort',stop,{once:true});
+  const timeout=setTimeout(stop,video?90000:22000);
+  try{
+   const resp=await api('jobs/'+ticket.id+(video?'/video':''),{
+    headers:{'X-Video-Key':ticket.key},signal:local.signal
+   });
+   return video?await resp.blob():await resp.json()
+  }catch(e){
+   if(signal.aborted)throw e;
+   if(e.status===404)throw new JobError('This job expired or the server restarted. It can no longer be retrieved.');
+   if(Date.now()-job.record.start>26*60*1000)throw new JobError('Could not reconnect before the result expired.');
+   failures++
+  }finally{clearTimeout(timeout);signal.removeEventListener('abort',stop)}
+  stage(job,'Reconnecting · no new generation');
+  $('retryCheck').hidden=false;
+  await wait(job,Math.min(15000,1500*2**Math.min(failures,4)));
+  $('retryCheck').hidden=true
+ }
+ throw new Error('discard')
+}
+function failJob(job,e){
+ stopTracker(job);forget();
+ if(job.discard){
+  release(job.record.ticket);
+  notify('Job discarded. The remote GPU may still finish.');return
+ }
+ $('failure').textContent=errorText(e);show('failedAI')
+}
+async function collect(job){
+ const {ticket,info,chargedPlan,amount,source,start}=job.record;
+ try{
+  await ready;
+  if(items.some(row=>row.jobId===ticket.id)){
+   forget();stopTracker(job);release(ticket);notify('This video is already in My creations.');return
+  }
+  for(;;){
+   const state=await readJob(job);
+   if(job.discard)throw new Error('discard');
+   if(state.state==='failed'||state.state==='cancelled')throw new JobError(state.stage);
+   if(state.state==='done')break;
+   if(state.state!=='running')throw new JobError('Unknown job state.');
+   stage(job,state.stage);await wait(job,2500)
+  }
+  stage(job,'Retrieving your MP4');
+  const blob=await readJob(job,true);
+  if(job.discard)throw new Error('discard');
+  job.saving=true;resetDiscard();$('abandon').disabled=true;
+  stage(job,'Checking your video');
+  const meta=await validateMovie(blob),shape=meta.w+' × '+meta.h;
+  stage(job,'Saving in this browser');
+  const item={jobId:ticket.id,scene:source,style:info.style,mode:info.mode,ratio:info.ratio,plan:chargedPlan,
+   id:start,blob,engine:'ai',shape,quality:'720',duration:'5',aiLength:info.seconds,aiDetail:info.quality,
+   prompt:info.prompt,seconds:meta.seconds,expires:Date.now()+(chargedPlan==='premium'?30:7)*day};
+  try{if(!db)throw Error();await operation('readwrite','put',item)}catch{item.ephemeral=true}
+  items.push(item);balances[chargedPlan]=Math.max(0,balances[chargedPlan]-amount);persist();
+  const visible=$('waitingAI').open;
+  forget();stopTracker(job);updateBalance();
+  if(!item.ephemeral)release(ticket);
+  if(!$('gallery').hidden)tab(true);
+  if(!visible&&!item.ephemeral){notify('Video ready · Saved in My creations');return}
+  downloadLink=URL.createObjectURL(blob);$('sample').src=downloadLink;bindDownload($('download'),item,downloadLink);
+  $('doneTitle').textContent='Your AI video is ready';
+  $('saved').textContent=shape+' · '+meta.seconds+'s · '+amount+' demo tokens used. '+(item.ephemeral?'Download before closing this tab.':'Saved in My creations.');
+  show('done')
+ }catch(e){failJob(job,e)}
 }
 async function startAI(){
  if(activeJob||!studioSetup||$('launch').disabled)return;
@@ -620,54 +761,34 @@ async function startAI(){
  if(!/^[!-~]{12,128}$/.test(code)||code.startsWith('hf_')){
   $('apiStatus').textContent='Enter the private Studio code, not an HF token.';return
  }
- const spec=studioSetup,amount=cost();
- const job={controller:new AbortController(),start:Date.now(),saving:false};
- activeJob=job;
- const signal=job.controller.signal;
- $('launch').disabled=true;$('stopAI').disabled=false;
- $('phase').textContent='Submitting your scene';$('aiTimer').textContent='0:00';show('waitingAI');
- const ticker=setInterval(()=>{
-  const s=Math.floor((Date.now()-job.start)/1000);
-  $('aiTimer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
- },1000);
- const deadline=setTimeout(()=>{if(!job.saving){job.timeout=true;job.controller.abort()}},950000);
- let ticket=null;
+ const spec=studioSetup,{image,...info}=spec;
+ $('launch').disabled=true;
+ const job=startTracker({info,amount:cost(),chargedPlan:plan,source:scene,start:Date.now(),ticket:null});
  try{
-  const response=await api('jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Echoid-Studio':code},body:JSON.stringify(spec),signal});
-  ticket=await response.json();
-  if(!/^[a-f0-9]{32}$/.test(ticket.id)||!ticket.key){ticket=null;throw new JobError('Missing job ticket.')}
-  const opts={headers:{'X-Video-Key':ticket.key},signal};
-  for(;;){
-   if(signal.aborted)throw new Error();
-   const state=await (await api('jobs/'+ticket.id,opts)).json();
-   if(state.state==='failed'||state.state==='cancelled')throw new JobError(state.stage);
-   if(state.state==='done')break;
-   if(state.state!=='running')throw new JobError('Unknown job state.');
-   $('phase').textContent=state.stage;
-   await new Promise(resolve=>setTimeout(resolve,2300))
+  const response=await api('jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Echoid-Studio':code},
+   body:JSON.stringify(spec),signal:AbortSignal.timeout(60000)});
+  const ticket=await response.json();
+  if(!validTicket(ticket))throw new JobError('Missing job ticket.');
+  job.record.ticket={id:ticket.id,key:ticket.key};
+  remember(job);$('abandon').disabled=false;stage(job,'Checking the GPU queue')
+ }catch(e){failJob(job,e);return}
+ await collect(job)
+}
+function resumeStudio(){
+ try{
+  const r=JSON.parse(sessionStorage.getItem(sessionKey));
+  if(!r)return;
+  if(!validTicket(r.ticket)||!['premium','free'].includes(r.chargedPlan)||
+     ![5,10,20].includes(r.amount)||!Number.isSafeInteger(r.start)||!Number.isInteger(r.source)||
+     r.source<0||r.source>=titles.length||typeof r.info?.prompt!=='string'||Date.now()-r.start>26*60*1000){
+   forget();return
   }
-  $('phase').textContent='Checking your MP4';
-  const blob=await (await api('jobs/'+ticket.id+'/video',opts)).blob();
-  const meta=await validateMovie(blob);
-  if(signal.aborted)throw new Error();
-  job.saving=true;$('stopAI').disabled=true;$('phase').textContent='Saving in this browser';
-  const id=Date.now(),shape=meta.w+' × '+meta.h;
-  const item={...cfg,scene,style:spec.style,mode:spec.mode,ratio:spec.ratio,plan,id,blob,engine:'ai',shape,aiLength:spec.seconds,aiDetail:spec.quality,prompt:spec.prompt,seconds:meta.seconds,expires:id+(pro()?30:7)*day};
-  await ready;
-  try{if(!db)throw Error();await operation('readwrite','put',item)}catch{item.ephemeral=true}
-  items.push(item);balances[plan]=Math.max(0,balances[plan]-amount);persist();refresh();
-  downloadLink=URL.createObjectURL(blob);$('sample').src=downloadLink;bindDownload($('download'),item,downloadLink);
-  $('doneTitle').textContent='Your AI video is ready';
-  $('saved').textContent=shape+' · '+meta.seconds+'s · '+amount+' demo tokens used. '+(item.ephemeral?'Download before closing this tab.':'Saved in My creations.');
-  show('done')
- }catch(e){
-  $('failure').textContent=job.timeout?'Timed out. The remote job may still finish.':signal.aborted?'Stopped waiting. A job already submitted may still use GPU quota.':errorText(e);
-  show('failedAI')
- }finally{clearInterval(ticker);clearTimeout(deadline);activeJob=null;cleanupJob(ticket)}
+  return collect(startTracker(r,true))
+ }catch{forget()}
 }
 $('retryAI').onclick=()=>{$('failedAI').close();review()};
 
-selectScene(0);
+selectScene(0);resumeStudio();
 
 </script>
 </body>
