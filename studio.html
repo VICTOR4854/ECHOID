@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ECHOID Studio 15.0</title>
+<title>ECHOID Studio 15.1</title>
 <style>
 :root{color-scheme:dark;--bg:#08090d;--panel:#101115;--border:#34363e;--dim:#b4b6c1;--cyan:#66f4fc;--orange:#ff8b29;--g:clamp(14px,1.6vw,25px);font:clamp(15px,1.21vw,19px)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#f6f6fa;background:var(--bg)}
 *{box-sizing:border-box}body,h1,h2,p{margin:0}body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}[hidden]{display:none!important}a,button,input,textarea,select{font:inherit;color:inherit}button,a,summary,select{cursor:pointer;touch-action:manipulation}button,a{display:inline-flex;gap:.5em;align-items:center;justify-content:center;text-decoration:none}button{background:none;border:0;padding:0}button:disabled{opacity:.5;cursor:default}button:hover:not(:disabled),a:hover,summary:hover{filter:brightness(1.2)}button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
@@ -70,18 +70,26 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 #reviewMeta{overflow-wrap:anywhere}.editor #draft{height:10em}#recent{flex:0}
 @media(max-width:880px){#board{padding:.9rem;border-radius:9px}#recent{grid-row:3}.fields select,.fields input{font-size:16px}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){#board{padding:.8em}.fields{gap:.55rem}#planTitle{margin-left:.25em}#parts{grid-template-columns:1fr;gap:.2em}dd{margin-bottom:.6em}}
+
+#devOpts{flex-wrap:wrap}
+#devOpts button{min-height:34px}
+#devOpts #aiTest{color:#ffb66e}
+#devOpts #aiTest[aria-pressed=true]{background:#56331c;color:#ffe1bf}
+#devBar.remote{border-color:#92572e;background:linear-gradient(95deg,#231b17,#121115)}
+#devBar.remote #devNote{color:#ffcb94}
+@media(max-width:660px){#devOpts button{padding:.4em .45em;font-size:.8em}#devOpts{width:100%}}
 </style>
 </head>
 <body>
 <header><div class="bar">
-<a href="/" class="brand" id="pet" aria-label="ECHOID home"><canvas id="sprite" width="25" height="20"></canvas><b>ECHOID</b> Studio <small>15.0</small></a>
+<a href="/" class="brand" id="pet" aria-label="ECHOID home"><canvas id="sprite" width="25" height="20"></canvas><b>ECHOID</b> Studio <small>15.1</small></a>
 <nav><button id="createTab" aria-pressed="true">Create</button><button id="libraryTab" aria-pressed="false">Library</button></nav>
 <div class="row account"><button id="wallet" title="Demo balances"><i data-i="tokens"></i><span id="count"></span></button><span class="line"></span><button id="prefs" aria-label="Studio settings" title="Studio settings">V</button></div>
 </div></header>
 <main>
 <div id="devBar">
 <button id="developer" role="switch" aria-checked="true"><span class="switch"></span>Developer Mode</button>
-<div id="devOpts"><button id="simulation" aria-pressed="true">Simulation</button><button id="local" aria-pressed="false">Local preview</button></div>
+<div id="devOpts"><button id="simulation" aria-pressed="true">Replay sample</button><button id="local" aria-pressed="false">Animate still</button><button id="aiTest" aria-pressed="false">AI test</button></div>
 <small id="devNote" aria-live="polite"></small></div>
 <section id="create">
 <div class="editor card" id="editor">
@@ -191,7 +199,7 @@ function errorText(e){
 }
 class JobError extends Error{}
 async function api(path,options={}){
- if(testing())throw new JobError('Developer Mode blocks network requests.');
+ if(testing())throw new JobError('Offline tools block network requests.');
  const result=await fetch('/studio-api/'+path,{cache:'no-store',redirect:'error',credentials:'omit',...options});
  if(!result.ok){
   const body=await result.json().catch(()=>null);
@@ -241,7 +249,7 @@ try{
  if(saved?.plan==='premium')plan='premium';
  for(const k of Object.keys(balances))if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=maxBalance[k])balances[k]=saved[k]
 }catch{}
-function persist(){if(testing())return;try{localStorage.setItem(storageKey,JSON.stringify({plan,...balances}))}catch{}}
+function persist(){if(engine!=='live')return;try{localStorage.setItem(storageKey,JSON.stringify({plan,...balances}))}catch{}}
 function notify(msg){clearTimeout(toastID);$('alert').textContent=msg;$('alert').hidden=false;toastID=setTimeout(()=>$('alert').hidden=true,5200)}
 function closeModal(){action=null;requestID++;$('code').value='';$('reviewImg').removeAttribute('src');if(modal.open)modal.close()}
 modal.oncancel=e=>{e.preventDefault();closeModal()};
@@ -269,13 +277,13 @@ function post(path,code,data){
  if(location.protocol==='file:')throw new JobError('Open /studio on your ECHOID server to use AI.');
  return api(path,{method:'POST',headers:{'Content-Type':'application/json','X-Echoid-Studio':code},body:JSON.stringify(data),signal:AbortSignal.timeout(60000)}).then(r=>r.json())
 }
-function wallet(){if(testing())return;
+function wallet(){if(engine!=='live')return;
  $('balanceMsg').textContent='Free: '+balances.free+' / 10  ·  Premium: '+balances.premium+' / 200';
  dialog('Demo tokens','2 seconds costs 5 tokens, 5 seconds costs 10. Premium uses twice as many tokens per clip. No real payments.','Reset balances',()=>{balances={...maxBalance};persist();sync();closeModal()},'walletInfo')
 }
 $('wallet').onclick=$('balances').onclick=wallet;
 const quality=()=>plan==='premium'?'high':'standard',duration=()=>Number($('duration').value);
-const cost=()=> (duration()===2?5:10)*(plan==='premium'?2:1);
+const cost=()=> aiTestMode()?0:(duration()===2?5:10)*(plan==='premium'?2:1);
 function sync(){
  $('count').textContent=balances[plan]+' tokens';
  for(const k of ['free','premium'])$(k).setAttribute('aria-pressed',k===plan);
@@ -476,7 +484,14 @@ function generate(){
  const b=brief();
  if(!b.prompt){$('prompt').focus();return notify('Describe your video first.')}
  if(enabled&&source==='Saved plan'&&shot&&b.mode!=='image'&&needsReference)return notify('Reattach your reference or redraft the shot.');
- if(enabled&&!$('draft').value.trim())return direct();
+ if(aiTestMode()&&(!serverInfo?.ready||serverInfo.version!==15)){
+  return notify('Connect to a configured Studio 15 server. Reselect AI test to retry.')
+ }
+ if(enabled&&!$('draft').value.trim()){
+  if(!aiTestMode())return direct();
+  buildLocal();
+  if(!$('draft').value.trim())return;
+ }
  const input=enabled?$('draft').value.trim():b.prompt;
  const prompt=finalPrompt(input,b);
  const seed=getSeed();if(seed===null)return;
@@ -489,9 +504,9 @@ function generate(){
  if(photo)$('reviewImg').src=spec.image;
  $('reviewMeta').textContent=[b.style,$('sizeTag').textContent,b.seconds+'s','Seed '+seed,finish,cost()+' demo tokens'].join(' · ');
  $('reviewText').textContent=prompt+'\n'+looks[b.style]+' Ambient sound only. No music or soundtrack.';
- dialog('Review video','Send this shot'+(photo?' and the cropped reference':'')+' to the public Lightricks Space on Hugging Face? Files may be cached there. Don’t send private material.','Generate',()=>{
+ dialog(aiTestMode()?'Review AI test':'Review video',(aiTestMode()?'This generates a new video using Hugging Face GPU quota. No Studio demo tokens will be deducted. ':'')+'Send this shot'+(photo?' and the cropped reference':'')+' to the public Lightricks Space on Hugging Face? Files may be cached there. Don’t send private material.',aiTestMode()?'Use GPU & generate':'Generate',()=>{
   const code=access();if(!code||activeJob)return;
-  const info={...b,seed,finish,shot:enabled?shot:null,original:b.prompt,prompt,quality:quality(),directed:enabled?input:'',director:enabled};
+  const info={...b,seed,finish,aiTest:aiTestMode(),shot:enabled?shot:null,original:b.prompt,prompt,quality:quality(),directed:enabled?input:'',director:enabled};
   closeModal();startJob(spec,info,code)
  },'review',true)
 }
@@ -526,7 +541,7 @@ function preview(item){
  selected=item;
  const url=item.concept?item.url:(item.previewURL=URL.createObjectURL(item.blob));
  player.classList.toggle('concept',!!item.concept);
- $('tag').textContent=item.concept?'Concept':isTest(item)?statusName(item):item.ephemeral?'Unsaved':item.engine==='ai'?'Generated':'Local';
+ $('tag').textContent=item.concept?'Concept':item.aiTest?'AI test':isTest(item)?statusName(item):item.ephemeral?'Unsaved':item.engine==='ai'?'Generated':'Local';
  player.poster=item.poster||'';player.src=url;player.load();playUI();$('download').href=url;
  $('download').download='ECHOID-'+item.id+(item.concept||item.blob.type.includes('mp4')?'.mp4':'.webm');
  $('mute').hidden=!!item.concept;
@@ -725,7 +740,10 @@ async function collect(j){
    expires:Date.now()+(chargedPlan==='premium'?30:7)*day};
   try{if(!db)throw Error();await operation('readwrite','put',item)}catch{item.ephemeral=true}
   if(!item.ephemeral)release(ticket);
-  balances[chargedPlan]=Math.max(0,balances[chargedPlan]-amount);persist();
+  if(amount>0){
+   balances[chargedPlan]=Math.max(0,balances[chargedPlan]-amount);
+   try{localStorage.setItem(storageKey,JSON.stringify({plan,...balances}))}catch{}
+  }
   items.push(item);stop(j);showExamples=false;preview(item);draw();
   notify(item.skippedFinish?'Finishing failed. Original available — download it now.':item.ephemeral?'Storage unavailable. Download this clip before leaving the tab.':'Saved to Library · '+item.shape)
  }catch(e){fail(j,e)}
@@ -746,25 +764,28 @@ async function startJob(spec,info,code){
 function resume(){
  try{
   const r=JSON.parse(sessionStorage.getItem(sessionKey));if(!r)return;
-  if(!validTicket(r.ticket)||!['premium','free'].includes(r.chargedPlan)||![5,10,20].includes(r.amount)||
+  if(!validTicket(r.ticket)||!['premium','free'].includes(r.chargedPlan)||!(r.info?.aiTest===true?r.amount===0:[5,10,20].includes(r.amount))||
      !Number.isSafeInteger(r.start)||typeof r.info?.prompt!=='string'||Date.now()-r.start>26*60*1000){forget();return}
   const j=track(r);stage(j,'Reconnecting');collect(j)
  }catch{forget()}
 }
-// Developer mode is a separate, local pipeline. No API calls, tickets or balance updates.
-const testing=()=>engine!=='live';
+// Sample and still modes never contact a provider. AI test requires an explicit opt-in.
+const testing=()=>engine==='simulation'||engine==='local-preview';
+const aiTestMode=()=>engine==='ai-test';
 let engine='simulation',run=null,serverInfo=null;
 const isTest=x=>['simulation','local-preview'].includes(x.engine);
-const statusName=x=>x.engine==='simulation'?'Simulation':x.engine==='local-preview'?'Local preview':x.engine==='ai'?'AI video':'Classic';
+const statusName=x=>x.aiTest?'AI test':x.engine==='simulation'?'Sample replay':x.engine==='local-preview'?'Local preview':x.engine==='ai'?'AI video':'Classic';
 function testUI(){
- const dev=testing(),sim=engine==='simulation';
+ const dev=testing(),sim=engine==='simulation',remote=aiTestMode();
  $('localDraft').hidden=dev;showPlan();
- $('developer').setAttribute('aria-checked',String(dev));
- $('devOpts').hidden=!dev;
+ $('developer').setAttribute('aria-checked',String(dev||remote));
+ $('aiTest').setAttribute('aria-pressed',String(remote));
+ $('devBar').classList.toggle('remote',remote);
+ $('devOpts').hidden=!(dev||remote);
  $('devBar').classList.toggle('live',!dev);
  $('simulation').setAttribute('aria-pressed',sim);
  $('local').setAttribute('aria-pressed',engine==='local-preview');
- $('devNote').textContent=!dev?'Live generation uses provider quota.':sim?'Replay a built-in MP4 to test the workflow.':'Animate a photo or example still in this browser.';
+ $('devNote').textContent=!dev?'Live generation uses provider quota.':sim?'Fixed MP4. Prompts won’t change it. Choose AI test for new footage.':'Camera motion only. Choose AI test for text-to-video.';
  $('modelName').textContent=!dev?'LTX-2.5':sim?'Sample MP4':'Canvas';
  $('directorName').textContent=dev?'Shot director':'AI shot director';
  $('draft').placeholder=dev?'Write a shot or build an offline draft.':'Write your own shot or select Direct with Groq.';
@@ -773,7 +794,7 @@ function testUI(){
  $('count').textContent=dev?'Unlimited':balances[plan]+' tokens';
  $('model').title=sim?'Sample is fixed at 2s. Settings apply to local and live output.':'Generation settings';
  $('make').disabled=!!run;
- $('developer').disabled=$('simulation').disabled=$('local').disabled=!!(run||activeJob);
+ $('aiTest').disabled=$('developer').disabled=$('simulation').disabled=$('local').disabled=!!(run||activeJob);
  $('stopTest').hidden=!run;
  $('jobView').hidden=!!run;
  if(!dev){
@@ -783,11 +804,19 @@ function testUI(){
  if(dev){
   $('rewrite').hidden=false;
   $('rewriteLabel').textContent='Build offline draft';
-  $('makeText').textContent=run?'Testing…':sim?'Run simulation  ·  0 tokens':'Render preview  ·  0 tokens';
+  $('makeText').textContent=run?'Testing…':sim?'Replay sample  ·  0 tokens':'Render preview  ·  0 tokens';
+ }
+ if(remote){
+  $('wallet').disabled=true;$('wallet').title='No demo tokens. Provider quota applies.';
+  $('balances').hidden=true;$('count').textContent='GPU quota';
+  $('devNote').textContent='Real LTX video · Uses Hugging Face GPU quota · 0 Studio tokens';
+  $('makeText').textContent=activeJob?'View generation':'Review AI test';
  }
  $('negativeNote').textContent=dev?'Saved with your test brief. Offline previews do not interpret text.':'Included as text instructions. This model has no separate negative input.';
 }
+let configID=0;
 function setEngine(next){
+ const id=++configID;
  if(activeJob||run)return;
  engine=next;
  if(testing()){memoryCode='';$('lock').hidden=true}
@@ -796,18 +825,25 @@ function setEngine(next){
  if(!testing()){
   resume();
   api('config',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(c=>{
-   serverInfo=c;if(testing())return;
+   if(id!==configID||testing())return;serverInfo=c;
    testUI();
    if(!c.ready)notify('Video bridge not configured. Check the server settings.');
    else if(c.version!==15)notify('Install the Studio 15 backend to use Director.');
-   else if(!c.director)notify('Groq is not configured. Select Local draft instead.')
-  }).catch(()=>{if(!testing())notify('Studio server unavailable. You can still test offline.')})
+   else if(!c.director&&!aiTestMode())notify('Groq is not configured. Select Local draft instead.')
+  }).catch(()=>{if(!testing()&&id===configID)notify('Studio server unavailable. You can still test offline.')})
  }
 }
 $('simulation').onclick=()=>setEngine('simulation');
 $('local').onclick=()=>setEngine('local-preview');
+$('aiTest').onclick=()=>{
+ if(run||activeJob)return;
+ if(location.protocol==='file:')return notify('Open /studio on your configured ECHOID server for AI testing.');
+ dialog('Enable AI test?', 'New videos use Hugging Face GPU quota, even on a free account. No Studio demo tokens are needed. You’ll review the prompt and any reference before sending.', 'Enable AI test',()=>{
+  closeModal();setEngine('ai-test')
+ })
+};
 $('developer').onclick=()=>{
- if(!testing())return setEngine('simulation');
+ if(engine==='live')return setEngine('simulation');
  if(location.protocol==='file:')return notify('Live generation is available only on your ECHOID /studio server.');
  dialog('Switch to live generation?','Groq drafts and Hugging Face video jobs use provider quota. Each request still requires review.','Enable live mode',()=>{closeModal();setEngine('live')})
 };
@@ -835,10 +871,10 @@ function testReview(){
  $('reviewMeta').textContent=(sim?'Sample MP4 · 896 × 512 · 2s':b.style+' · '+w+' × '+h+' · '+b.seconds+'s')+' · 0 tokens';
  const record={...b,seed,shot:enabled?shot:null,original:b.prompt||sample.prompt,prompt:text,directed,director:enabled,plan,engine,sampleId:sample.id,
   aiLength:b.seconds,aiDetail:quality(),quality:'720',duration:'5',scene:0};
- dialog(sim?'Simulate a video job':'Render locally',sim?
+ dialog(sim?'Replay the fixed sample?':'Animate this still?',sim?
   'Tests progress, playback, saving and downloads using the selected 2-second example. Text, uploads and output settings do not change this sample.':
   'Creates a silent camera animation from the image shown, not AI footage. Keep this tab visible while recording.',
-  sim?'Run simulation':'Render preview',()=>{
+  sim?'Replay sample':'Render preview',()=>{
    if(!sim&&image)record.frame=$('reviewImg').src;closeModal();startTest(record,sample,image,w,h)
   },'review')
 }
@@ -967,7 +1003,7 @@ function setup(){
  loadShot(concepts[0]);preview(concepts[0]);
  ready.then(()=>{
   draw();
-  try{if(sessionStorage.getItem(sessionKey))notify('A live job may be pending. Switch to live mode to reconnect.')}catch{}
+  try{if(sessionStorage.getItem(sessionKey))notify('A live job may be pending. Select AI test or live mode to reconnect.')}catch{}
  })
 }
 setup();
