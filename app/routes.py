@@ -857,6 +857,10 @@ def routes(cfg, transport):
     async def echoid_story():
         return FileResponse(BASE / "story.html", headers={"Cache-Control": "no-cache"})
 
+    @api.get("/studio")
+    async def echoid_studio():
+        return FileResponse(BASE / "studio.html", headers={"Cache-Control": "no-cache"})
+
     @api.get("/health")
     async def health():
 
