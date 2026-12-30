@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ECHOID Studio 14.0</title>
+<title>ECHOID Studio 14.1</title>
 <style>
 :root{color-scheme:dark;--bg:#08090d;--panel:#101115;--border:#34363e;--dim:#b4b6c1;--cyan:#66f4fc;--orange:#ff8b29;--g:clamp(14px,1.6vw,25px);font:clamp(15px,1.21vw,19px)/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#f6f6fa;background:var(--bg)}
 *{box-sizing:border-box}body,h1,h2,p{margin:0}body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}[hidden]{display:none!important}a,button,input,textarea,select{font:inherit;color:inherit}button,a,summary,select{cursor:pointer;touch-action:manipulation}button,a{display:inline-flex;gap:.5em;align-items:center;justify-content:center;text-decoration:none}button{background:none;border:0;padding:0}button:disabled{opacity:.5;cursor:default}button:hover:not(:disabled),a:hover,summary:hover{filter:brightness(1.2)}button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
@@ -37,15 +37,36 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 @media(max-width:570px){.brand{font-size:1rem}.brand b{padding-left:0;border:0;letter-spacing:.12em}.brand small,.line,#meta svg{display:none}#sprite{margin-right:0;width:2.4em}#prefs{width:1.85em;height:1.85em}#wallet{font-size:.8em}.playerHead{padding:.5em .75em}.playerHead .row{gap:.35em}#meta{padding:.8rem .65rem;font-size:.78rem}.tag{font-size:.72rem}#grid{grid-template-columns:1fr}h1,h2{font-size:1.18rem}#strip{gap:.55rem}.tile span{font-size:.68rem}#recent{padding:.8em}#draft{font-size:1rem}#make{font-size:1em}#transport .icon{min-width:24px;padding:3px}#recent small{font-size:.7em}#job{font-size:.88em}.bar,main,footer{padding-inline:10px}}
 @media(max-width:370px){#prefs,#wallet svg{display:none}.account{gap:0}#meta{font-size:11px}.editor{padding:12px}#make{padding:.75em .35em}#recent small{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#devBar{display:flex;align-items:center;justify-content:space-between;gap:.8em;background:linear-gradient(100deg,#102124,#101419);border:1px solid #305457;border-radius:12px;padding:.6em .95em;margin-bottom:.9rem}
+#devBar.live{background:var(--panel);border-color:var(--border)}
+#developer{font-weight:600;font-size:.96em;white-space:nowrap;min-height:34px}
+#developer .switch{background:#535863;width:2.32em;height:1.32em;padding:.14em;border-radius:1em;display:flex;align-items:center}
+#developer .switch:before{content:'';background:#fafafa;width:1.04em;height:1.04em;border-radius:50%;transition:transform .15s}
+#developer[aria-checked=true] .switch{background:var(--cyan)}
+#developer[aria-checked=true] .switch:before{transform:translateX(1em);background:#0d2024}
+#devOpts{margin:0;border:1px solid #36454a;display:flex;border-radius:8px;background:#0e1317;padding:3px;gap:3px}
+#devOpts button{padding:.4em 1em;border-radius:5px;font-size:.87em;color:#a6b4bc;white-space:nowrap}
+#devOpts [aria-pressed=true]{color:#b5faff;background:#214349;font-weight:550}
+#devNote{color:#c0ced0;text-align:right}
+#wallet:disabled{opacity:1;color:var(--cyan)}
+#stopTest{color:#ffb474;font-weight:600}
+#job{z-index:7}
+@media(max-width:1050px){#devBar{flex-wrap:wrap}#devNote{flex:1 1 100%;text-align:left}}
+@media(max-width:590px){#devBar{display:grid;grid-template-columns:1fr;gap:.45em;padding:.7em}#developer{justify-content:space-between}#devOpts button{flex:1}#devNote{font-size:.78em}#directorName{font-size:.93em}}
 </style>
 </head>
 <body>
 <header><div class="bar">
-<a href="/" class="brand" id="pet" aria-label="ECHOID home"><canvas id="sprite" width="25" height="20"></canvas><b>ECHOID</b> Studio <small>14.0</small></a>
+<a href="/" class="brand" id="pet" aria-label="ECHOID home"><canvas id="sprite" width="25" height="20"></canvas><b>ECHOID</b> Studio <small>14.1</small></a>
 <nav><button id="createTab" aria-pressed="true">Create</button><button id="libraryTab" aria-pressed="false">Library</button></nav>
 <div class="row account"><button id="wallet" title="Demo balances"><i data-i="tokens"></i><span id="count"></span></button><span class="line"></span><button id="prefs" aria-label="Studio settings" title="Studio settings">V</button></div>
 </div></header>
 <main>
+<div id="devBar">
+<button id="developer" role="switch" aria-checked="true"><span class="switch"></span>Developer Mode</button>
+<div id="devOpts"><button id="simulation" aria-pressed="true">Simulation</button><button id="local" aria-pressed="false">Local preview</button></div>
+<small id="devNote" aria-live="polite"></small></div>
 <section id="create">
 <div class="editor card" id="editor">
 <div><div class="spread"><h1><label for="prompt">Video prompt</label></h1><button class="icon" id="attach" aria-label="Attach reference image" title="Attach a reference image"><i data-i="image"></i></button></div>
@@ -53,11 +74,11 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 <input type="file" accept="image/png,image/jpeg,image/webp" id="file" hidden>
 <div class="spread" id="reference" hidden><img id="thumb" alt="Cropped first frame"><small>First frame</small><button class="icon" id="remove" aria-label="Remove reference"><i data-i="x"></i></button></div>
 </div>
-<div class="director"><div class="spread"><h2 class="row"><i data-i="spark"></i>AI Prompt Director</h2><button id="toggle" role="switch" aria-label="AI Prompt Director" aria-checked="true"></button></div>
+<div class="director"><div class="spread"><h2 class="row"><i data-i="spark"></i><span id="directorName">Offline prompt draft</span></h2><button id="toggle" role="switch" aria-label="AI Prompt Director" aria-checked="true"></button></div>
 <div id="assist"><div id="draftBox"><textarea id="draft" aria-label="Editable Director prompt" maxlength="800" placeholder="Write your own shot or select Direct with Groq."></textarea><button id="edit" class="icon" title="Edit shot" aria-label="Edit shot"><i data-i="pen"></i></button></div>
 <div class="spread"><button id="rewrite"><i data-i="spark"></i><span id="rewriteLabel">Direct with Groq</span></button><small id="source"></small></div></div></div>
 <div><label class="label" for="camera">Camera</label><div class="select" id="cameraRow"><i data-i="camera"></i><select id="camera"><option>Auto</option><option>Side tracking</option><option>Slow push-in</option><option>Low orbit</option><option>Locked shot</option><option>Handheld</option><option>Wide tracking</option><option>Overhead</option></select></div></div>
-<details><summary>Negative prompt</summary><textarea id="avoid" aria-label="Negative prompt" maxlength="180" placeholder="e.g. duplicate subjects, shaky camera"></textarea><small>Included as text instructions. This model has no separate negative input.</small></details>
+<details><summary>Negative prompt</summary><textarea id="avoid" aria-label="Negative prompt" maxlength="180" placeholder="e.g. duplicate subjects, shaky camera"></textarea><small id="negativeNote">Included as text instructions. This model has no separate negative input.</small></details>
 <div><div class="label">Quality</div><div class="toggleSet"><button id="free">Free</button><button id="premium">Premium</button></div></div>
 <button id="make" class="primary"><i data-i="film"></i><span id="makeText"></span></button>
 </div>
@@ -67,7 +88,7 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 <div class="row"><a id="download" class="icon" title="Download clip" aria-label="Download clip"><i data-i="download"></i></a><button id="expand" class="icon" aria-label="Full screen"><i data-i="expand"></i></button></div></div>
 <div id="stage"><video id="player" playsinline preload="auto" aria-label="Video preview"></video>
 <div class="row" id="transport"><button id="play" class="icon" aria-label="Play"><i data-i="play"></i></button><span id="clock">0:00 / 0:02</span><input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek"><button id="mute" class="icon" aria-label="Mute"><i data-i="sound"></i></button></div></div>
-<div id="meta"><button id="model" title="Studio settings"><i data-i="chip"></i>LTX-2.5</button><button id="styleBtn" title="Change style"><i data-i="film"></i><span id="styleTag"></span></button><button id="ratioBtn" title="Change aspect ratio"><i data-i="frame"></i><span id="sizeTag"></span></button><button id="timeBtn" title="Change duration"><i data-i="time"></i><span id="timeTag"></span></button></div>
+<div id="meta"><button id="model" title="Studio settings"><i data-i="chip"></i><span id="modelName">Sample MP4</span></button><button id="styleBtn" title="Change style"><i data-i="film"></i><span id="styleTag"></span></button><button id="ratioBtn" title="Change aspect ratio"><i data-i="frame"></i><span id="sizeTag"></span></button><button id="timeBtn" title="Change duration"><i data-i="time"></i><span id="timeTag"></span></button></div>
 </div>
 <div class="card" id="recent"><div class="spread"><h2 id="recentTitle">Example shots</h2><button id="switchStrip" class="muted"></button></div><div id="strip"></div></div>
 </div>
@@ -75,7 +96,7 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 <section id="library" class="card" hidden><div class="spread"><h1>Library</h1><button class="secondary" id="back">Create</button></div><p id="storeNote" class="muted"></p><div id="grid"></div><div id="empty" hidden>No clips yet. Your generated videos will appear here.</div></section>
 </main>
 <footer><button id="settings">Generation settings</button><button id="lock" hidden>Forget Studio code</button><a id="classic" hidden href="/studio-api/classic">Classic editor</a><button id="balances">Demo tokens · No billing</button></footer>
-<div id="job" class="row" role="status" hidden><span id="phase"></span><span id="timer"></span><button id="jobView" class="link">View</button></div>
+<div id="job" class="row" role="status" hidden><span id="phase"></span><span id="timer"></span><button id="stopTest" hidden>Cancel</button><button id="jobView" class="link">View</button></div>
 <div role="status" id="alert" hidden></div>
 <dialog id="modal" aria-labelledby="heading">
 <div class="spread"><h2 id="heading"></h2><button class="icon" id="close" aria-label="Close"><i data-i="x"></i></button></div>
@@ -86,7 +107,7 @@ dialog{color:inherit;width:min(92vw,510px);padding:1.25rem;max-height:90dvh}dial
 <p class="muted">Premium is a demo preset with a larger frame and a separate token balance. No payment or subscription.</p>
 </div>
 <div id="walletInfo" hidden><p id="balanceMsg"></p><p class="muted">Demo tokens are local to this browser. Resetting them does not restore Hugging Face GPU quota.</p></div>
-<div id="review" hidden><small id="reviewMeta"></small><div id="reviewText" class="review"></div><img id="reviewImg" alt="Reference sent to the model" hidden></div>
+<div id="review" hidden><small id="reviewMeta"></small><div id="reviewText" class="review"></div><img id="reviewImg" alt="Shot reference" hidden></div>
 <p id="description"></p><input type="password" autocomplete="off" placeholder="Private Studio code · not an API key" aria-label="Private Studio code" id="code" hidden>
 <p id="error" role="alert" hidden></p>
 <div class="actions"><button class="secondary" id="cancel">Cancel</button><button class="primary" id="ok">Continue</button></div></dialog>
@@ -137,6 +158,7 @@ function errorText(e){
 }
 class JobError extends Error{}
 async function api(path,options={}){
+ if(testing())throw new JobError('Developer Mode blocks network requests.');
  const result=await fetch('/studio-api/'+path,{cache:'no-store',redirect:'error',credentials:'omit',...options});
  if(!result.ok){
   const body=await result.json().catch(()=>null);
@@ -185,7 +207,7 @@ try{
  if(saved?.plan==='premium')plan='premium';
  for(const k of Object.keys(balances))if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=maxBalance[k])balances[k]=saved[k]
 }catch{}
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify({plan,...balances}))}catch{}}
+function persist(){if(testing())return;try{localStorage.setItem(storageKey,JSON.stringify({plan,...balances}))}catch{}}
 function notify(msg){clearTimeout(toastID);$('alert').textContent=msg;$('alert').hidden=false;toastID=setTimeout(()=>$('alert').hidden=true,5200)}
 function closeModal(){action=null;requestID++;$('code').value='';$('reviewImg').removeAttribute('src');if(modal.open)modal.close()}
 modal.oncancel=e=>{e.preventDefault();closeModal()};
@@ -209,10 +231,11 @@ function access(){
 }
 $('lock').onclick=()=>{memoryCode='';$('lock').hidden=true;notify('Studio code cleared.')};
 function post(path,code,data){
+ if(testing())throw new JobError('Provider calls are disabled.');
  if(location.protocol==='file:')throw new JobError('Open /studio on your ECHOID server to use AI.');
  return api(path,{method:'POST',headers:{'Content-Type':'application/json','X-Echoid-Studio':code},body:JSON.stringify(data),signal:AbortSignal.timeout(60000)}).then(r=>r.json())
 }
-function wallet(){
+function wallet(){if(testing())return;
  $('balanceMsg').textContent='Free: '+balances.free+' / 10  ·  Premium: '+balances.premium+' / 200';
  dialog('Demo tokens','2 seconds costs 5 tokens, 5 seconds costs 10. Premium uses twice as many tokens per clip. No real payments.','Reset balances',()=>{balances={...maxBalance};persist();sync();closeModal()},'walletInfo')
 }
@@ -229,7 +252,7 @@ function sync(){
  $('source').textContent=source;
  $('rewriteLabel').textContent=source==='Groq draft'?'Redraft with Groq':'Direct with Groq';
  if(photo)$('thumb').src=photoData(...dimensions($('ratio').value,quality()));
- $('reference').hidden=!photo
+ $('reference').hidden=!photo;testUI()
 }
 $('free').onclick=$('premium').onclick=e=>{plan=e.currentTarget.id;persist();sync()};
 function settings(focus){
@@ -275,6 +298,10 @@ function brief(){
 }
 function direct(){
  const b=brief();
+ if(testing()){
+  if(!b.prompt){$('prompt').focus();return notify('Enter a prompt to draft a shot.')}
+  draft(offlineDraft(b),'Offline draft');return
+ }
  if(!b.prompt){$('prompt').focus();return notify('Describe your video first.')}
  dialog('AI Prompt Director','Send the prompt, exclusions and shot settings to Groq for an editable draft? Your reference image stays here. No video tokens used.','Write draft',async()=>{
   const code=access();if(!code)return;
@@ -296,6 +323,7 @@ function direct(){
 }
 $('rewrite').onclick=direct;
 function generate(){
+ if(testing())return testReview();
  if(activeJob)return progress();
  if(cost()>balances[plan])return wallet();
  const b=brief();
@@ -321,7 +349,7 @@ $('make').onclick=generate;
 // Examples are animated design stills, never inserted into the user's library.
 function stamp(t){const n=Math.max(0,Math.floor(t||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 function timeUI(){
- const d=Number.isFinite(player.duration)?player.duration:0;
+ const d=Number.isFinite(player.duration)?player.duration:(selected?.seconds||0);
  $('clock').textContent=stamp(player.currentTime)+' / '+stamp(d);
  const f=d?player.currentTime/d:0;$('seek').value=f*1000;$('seek').style.setProperty('--frac',(100*f)+'%')
 }
@@ -332,7 +360,7 @@ function playUI(){
 player.ontimeupdate=player.onloadedmetadata=player.onseeked=timeUI;
 player.onplay=player.onpause=player.onvolumechange=playUI;
 $('play').onclick=player.onclick=()=>player.paused?player.play().catch(()=>notify('Playback unavailable in this browser. Try downloading.')):player.pause();
-$('seek').oninput=()=>{if(Number.isFinite(player.duration))player.currentTime=player.duration*$('seek').value/1000};
+$('seek').oninput=()=>{const d=Number.isFinite(player.duration)?player.duration:selected?.seconds;if(d)player.currentTime=d*$('seek').value/1000};
 $('mute').onclick=()=>player.muted=!player.muted;
 $('expand').onclick=async()=>{
  try{
@@ -347,11 +375,11 @@ function preview(item){
  selected=item;
  const url=item.concept?item.url:(item.previewURL=URL.createObjectURL(item.blob));
  player.classList.toggle('concept',!!item.concept);
- $('tag').textContent=item.concept?'Concept':item.ephemeral?'Unsaved':item.engine==='ai'?'Generated':'Local';
+ $('tag').textContent=item.concept?'Concept':isTest(item)?statusName(item):item.ephemeral?'Unsaved':item.engine==='ai'?'Generated':'Local';
  player.poster=item.poster||'';player.src=url;player.load();playUI();$('download').href=url;
  $('download').download='ECHOID-'+item.id+(item.concept||item.blob.type.includes('mp4')?'.mp4':'.webm');
  $('mute').hidden=!!item.concept;
- $('stage').title=item.concept?'Motion mockup from a concept still, not generated footage':'';
+ $('stage').title=item.concept?'Motion mockup from a concept still, not generated footage':isTest(item)?'Local test, not AI-generated footage':'';
  for(const t of $('strip').children)t.classList.toggle('selected',t.dataset.id===String(item.id))
 }
 function loadShot(s){
@@ -360,7 +388,7 @@ function loadShot(s){
  $('camera').value=s.camera||'Auto';$('style').value=s.style||'Cinematic';
  $('ratio').value=s.ratio||'16:9';$('duration').value=s.aiLength===5?'5':'2';
  draft(s.draft||s.directed||'',s.concept?'Example':s.directed?'Edited':'');
- if(s.mode==='image')notify('Attach your reference again to reuse this shot.');
+ if(s.mode==='image'&&s.engine!=='simulation')notify('Attach your reference again to reuse this shot.');
  persist()
 }
 function useShot(item){
@@ -382,20 +410,20 @@ function draw(){
   t.classList.toggle('selected',s.id===selected?.id);t.title=s.original||s.prompt;t.setAttribute('aria-label','Preview '+t.title);
   t.innerHTML='<video playsinline muted preload="metadata"></video><span></span>';
   const video=t.querySelector('video');if(s.concept)video.poster=s.poster;video.src=urlFor(s)+(s.concept?'':'#t=0.05');
-  t.querySelector('span').textContent=stamp(Math.round(s.seconds||s.duration));
+  t.querySelector('span').textContent=(isTest(s)?'Test · ':'')+stamp(Math.round(s.seconds||s.duration));
   t.onclick=()=>{if(s.concept)useShot(s);else{preview(s);if(innerWidth<881)window.scrollTo({top:0})}};
   $('strip').append(t)
  }
  if($('library').hidden)return;
  $('empty').hidden=!!items.length;
- $('storeNote').textContent=db?'Saved in this browser. Free clips expire after 7 days, Premium after 30.':'Storage unavailable. Download your clips before closing this tab.';
+ $('storeNote').textContent=db?'Saved in this browser. Tests and Free clips expire after 7 days, live Premium clips after 30.':'Storage unavailable. Download your clips before closing this tab.';
  for(const s of recent){
   const article=document.createElement('article');article.className='entry card';
   article.innerHTML='<video controls playsinline preload="metadata"></video><p></p><small></small><div class="spread"><button>Reuse</button><a>Download</a><button>Delete</button></div>';
   const url=urlFor(s),link=article.querySelector('a'),vid=article.querySelector('video');
   vid.src=url+'#t=0.05';link.href=url;link.download='ECHOID-'+s.id+(s.blob.type.includes('mp4')?'.mp4':'.webm');
   article.querySelector('p').textContent=s.original||s.prompt;
-  article.querySelector('small').textContent=[s.shape||s.quality+'p',(s.seconds||s.duration)+'s',s.ephemeral?'Tab only':'Expires '+new Date(s.expires).toLocaleDateString()].join(' · ');
+  article.querySelector('small').textContent=[statusName(s),s.shape||s.quality+'p',(s.seconds||s.duration)+'s',s.ephemeral?'Tab only':'Expires '+new Date(s.expires).toLocaleDateString()].join(' · ');
   const [reuse,del]=article.querySelectorAll('button');
   reuse.onclick=()=>{vid.pause();useShot(s)};
   del.onclick=()=>{vid.pause();dialog('Delete clip?','This removes the saved clip from this browser.','Delete',async()=>{
@@ -571,15 +599,207 @@ function resume(){
   const j=track(r);stage(j,'Reconnecting');collect(j)
  }catch{forget()}
 }
+// Developer mode is a separate, local pipeline. No API calls, tickets or balance updates.
+const testing=()=>engine!=='live';
+let engine='simulation',run=null,serverInfo=null;
+const isTest=x=>['simulation','local-preview'].includes(x.engine);
+const statusName=x=>x.engine==='simulation'?'Simulation':x.engine==='local-preview'?'Local preview':x.engine==='ai'?'AI video':'Classic';
+function testUI(){
+ const dev=testing(),sim=engine==='simulation';
+ $('developer').setAttribute('aria-checked',String(dev));
+ $('devOpts').hidden=!dev;
+ $('devBar').classList.toggle('live',!dev);
+ $('simulation').setAttribute('aria-pressed',sim);
+ $('local').setAttribute('aria-pressed',engine==='local-preview');
+ $('devNote').textContent=!dev?'Live generation uses provider quota.':sim?'Replay a built-in MP4 to test the workflow.':'Animate a photo or example still in this browser.';
+ $('modelName').textContent=!dev?'LTX-2.5':sim?'Sample MP4':'Canvas';
+ $('directorName').textContent=dev?'Offline prompt draft':'AI Prompt Director';
+ $('draft').placeholder=dev?'Write a shot or build an offline draft.':'Write your own shot or select Direct with Groq.';
+ $('wallet').disabled=dev;$('wallet').title=dev?'No provider quota or demo tokens used':'Demo balances';
+ $('balances').hidden=dev;$('classic').hidden=dev||!serverInfo?.classic;
+ $('count').textContent=dev?'Unlimited':balances[plan]+' tokens';
+ $('model').title=sim?'Sample is fixed at 2s. Settings apply to local and live output.':'Generation settings';
+ $('make').disabled=!!run;
+ $('developer').disabled=$('simulation').disabled=$('local').disabled=!!(run||activeJob);
+ $('stopTest').hidden=!run;
+ $('jobView').hidden=!!run;
+ if(dev){
+  $('rewriteLabel').textContent='Build offline draft';
+  $('makeText').textContent=run?'Testing…':sim?'Run simulation  ·  0 tokens':'Render preview  ·  0 tokens';
+ }
+ $('negativeNote').textContent=dev?'Saved with your test brief. Offline previews do not interpret text.':'Included as text instructions. This model has no separate negative input.';
+}
+function setEngine(next){
+ if(activeJob||run)return;
+ engine=next;
+ if(testing()){memoryCode='';$('lock').hidden=true}
+ if(source==='Offline draft')draft('','');
+ sync();
+ if(!testing()){
+  resume();
+  api('config',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(c=>{
+   serverInfo=c;if(testing())return;
+   testUI();
+   if(!c.ready)notify('Video bridge not configured. Check the server settings.');
+   else if(c.version!==14)notify('Install the Studio 14 backend to use Director.');
+   else if(!c.director)notify('Groq is not configured. Turn off Director to generate without it.')
+  }).catch(()=>{if(!testing())notify('Studio server unavailable. You can still test offline.')})
+ }
+}
+$('simulation').onclick=()=>setEngine('simulation');
+$('local').onclick=()=>setEngine('local-preview');
+$('developer').onclick=()=>{
+ if(!testing())return setEngine('simulation');
+ if(location.protocol==='file:')return notify('Live generation is available only on your ECHOID /studio server.');
+ dialog('Switch to live generation?','Groq drafts and Hugging Face video jobs use provider quota. Each request still requires review.','Enable live mode',()=>{closeModal();setEngine('live')})
+};
+function offlineDraft(b){
+ const camera=cameraText[b.camera]||'Frame the action in one continuous shot.';
+ return [b.prompt,camera,'Keep the subjects and their positions consistent.',looks[b.style],b.avoid?'Avoid: '+b.avoid:''].filter(Boolean).join(' ').slice(0,800)
+}
+function selectedConcept(){
+ if(selected?.concept)return selected;
+ return concepts.find(c=>c.id===selected?.sampleId)||concepts[0]
+}
+function sampleBlob(sample){
+ const raw=atob(sample.file),arr=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);
+ return new Blob([arr],{type:'video/mp4'})
+}
+function testReview(){
+ if(run||activeJob||!testing())return;
+ const b=brief(),sample=selectedConcept(),sim=engine==='simulation',image=photo;
+ const [w,h]=dimensions(b.ratio,quality());
+ const directed=enabled?($('draft').value.trim()||offlineDraft(b)):'';
+ if(enabled&&!$('draft').value.trim()&&b.prompt)draft(directed,'Offline draft');
+ const text=directed||b.prompt||sample.prompt;
+ $('reviewText').textContent=text;
+ $('reviewImg').hidden=false;
+ $('reviewImg').src=!sim&&image?photoData(w,h):sample.poster;
+ $('reviewMeta').textContent=(sim?'Sample MP4 · 896 × 512 · 2s':b.style+' · '+w+' × '+h+' · '+b.seconds+'s')+' · 0 tokens';
+ const record={...b,original:b.prompt||sample.prompt,prompt:text,directed,director:enabled,plan,engine,sampleId:sample.id,
+  aiLength:b.seconds,aiDetail:quality(),quality:'720',duration:'5',scene:0};
+ dialog(sim?'Simulate a video job':'Render locally',sim?
+  'Tests progress, playback, saving and downloads using the selected 2-second example. Text, uploads and output settings do not change this sample.':
+  'Creates a silent camera animation from the image shown, not AI footage. Keep this tab visible while recording.',
+  sim?'Run simulation':'Render preview',()=>{
+   closeModal();startTest(record,sample,image,w,h)
+  },'review')
+}
+function testStage(j,msg){
+ if(j!==run)return;
+ $('phase').textContent=msg;$('timer').textContent=Math.round(100*j.progress)+'%'
+}
+function cancelTest(){
+ if(!run||run.saving)return;
+ run.cancelled=true;run.abort?.()
+}
+$('stopTest').onclick=cancelTest;
+function simulate(j,sample){
+ return new Promise((resolve,reject)=>{
+  const start=performance.now();
+  const id=setInterval(()=>{
+   j.progress=Math.min(.95,(performance.now()-start)/2100);
+   testStage(j,j.progress<.28?'Simulating queue':j.progress<.8?'Simulating render':'Checking sample');
+   if(j.progress>=.95){clearInterval(id);resolve(sampleBlob(sample))}
+  },65);
+  j.abort=()=>{clearInterval(id);reject(Error('Cancelled'))}
+ })
+}
+const filters={'Cinematic':'none','Warm film':'sepia(.33) saturate(1.3) brightness(1.05)','Monochrome':'grayscale(1) contrast(1.13)','Cool night':'hue-rotate(20deg) saturate(.83) brightness(.78)','Vivid':'saturate(1.65) contrast(1.12)'};
+function paintShot(c,img,b,t){
+ const w=c.canvas.width,h=c.canvas.height;
+ const u=t*t*(3-2*t),a=2*Math.PI*t;
+ let x=.5,y=.5,z=1,rot=0;
+ switch(b.camera){
+ case 'Locked shot':break;
+ case 'Side tracking':z=1.19;x=.04+.92*u;break;
+ case 'Wide tracking':z=1.09;x=.96-.92*u;break;
+ case 'Low orbit':z=1.16;x=.5+.37*Math.sin(a);y=.5+.23*Math.cos(a);rot=.022*Math.sin(a);break;
+ case 'Handheld':z=1.12;x+=.12*Math.sin(a*2);y+=.12*Math.sin(a*3);rot=.009*Math.sin(a*1.5);break;
+ case 'Overhead':z=1.15;y=.95-.9*u;break;
+ case 'Slow push-in':z=1+.15*u;break;
+ default:z=1.015+.09*u;x=.28+.44*u;
+ }
+ const k=Math.max(w/img.naturalWidth,h/img.naturalHeight)*z,W=img.naturalWidth*k,H=img.naturalHeight*k;
+ c.save();c.translate(w/2,h/2);c.rotate(rot);
+ if('filter' in c)c.filter=filters[b.style]||'none';
+ c.drawImage(img,(w-W)*x-w/2,(h-H)*y-h/2,W,H);
+ c.restore()
+}
+async function recordShot(j,img,w,h){
+ const surface=document.createElement('canvas');
+ surface.width=w;surface.height=h;
+ if(!window.MediaRecorder||!surface.captureStream)throw Error('Local recording is unavailable. Choose Simulation or try Edge on Windows.');
+ const type=['video/mp4;codecs=avc1.42E028','video/webm;codecs=vp9','video/webm;codecs=vp8','video/mp4','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+ if(!type)throw Error('No supported local video encoder. Try Simulation.');
+ const ctx=surface.getContext('2d',{alpha:false});
+ const draw=t=>paintShot(ctx,img,j.record,t);
+ draw(0);
+ const stream=surface.captureStream(24);
+ try{
+  const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:j.record.plan==='premium'?6500000:3600000});
+  return await new Promise((resolve,reject)=>{
+   const chunks=[];let raf,watch,settled=false;
+   const end=(error)=>{
+    if(settled)return;
+    settled=true;clearTimeout(watch);cancelAnimationFrame(raf);
+    document.removeEventListener('visibilitychange',hidden);
+    if(rec.state!=='inactive')try{rec.stop()}catch{}
+    if(error)return reject(error);
+    const blob=new Blob(chunks,{type:rec.mimeType||type});
+    if(blob.size<512)return reject(Error('The recording was empty. Try another browser.'));
+    resolve(blob)
+   };
+   const hidden=()=>{if(document.hidden)end(Error('Recording paused by the browser. Keep Studio visible and try again.'))};
+   j.abort=()=>end(Error('Cancelled'));
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   rec.onerror=()=>end(Error('Cannot encode this size. Try Free quality or Simulation.'));
+   rec.onstop=()=>end();
+   const ms=j.record.seconds*1000;
+   rec.start();const start=performance.now();
+   document.addEventListener('visibilitychange',hidden);
+   watch=setTimeout(()=>end(Error('Recording timed out. Try a shorter preview.')),ms+7500);
+   const frame=now=>{
+    if(settled)return;
+    try{
+     const t=Math.min(1,Math.max(0,(now-start)/ms));
+     draw(t);j.progress=t*.95;testStage(j,'Rendering locally');
+     if(t<1)raf=requestAnimationFrame(frame);else rec.stop()
+    }catch{end(Error('Local rendering was interrupted.'))}
+   };
+   raf=requestAnimationFrame(frame)
+  })
+ }finally{stream.getTracks().forEach(t=>t.stop())}
+}
+async function startTest(record,sample,img,w,h){
+ if(run||!testing()||activeJob)return;
+ const j={record,progress:0,cancelled:false};
+ run=j;player.pause();$('job').hidden=false;$('stopTest').disabled=false;sync();testStage(j,'Preparing test');
+ try{
+  await ready;
+  if(j.cancelled)return;
+  const sim=record.engine==='simulation';
+  if(!sim&&!img){img=new Image();img.src=sample.poster;await img.decode()}
+  if(j.cancelled)return;
+  const blob=sim?await simulate(j,sample):await recordShot(j,img,w,h);
+  if(j.cancelled)return;
+  j.saving=true;$('stopTest').disabled=true;j.progress=1;testStage(j,'Saving test clip');
+  const item={...record,id:Date.now(),shape:sim?'896 × 512':w+' × '+h,seconds:sim?2:record.seconds,blob,expires:Date.now()+7*day};
+  try{if(!db)throw Error();await operation('readwrite','put',item)}catch{item.ephemeral=true}
+  items.push(item);showExamples=false;preview(item);draw();
+  notify(item.ephemeral?'Test ready · Download before leaving this tab.':'Test saved to Library · 0 tokens');
+  if(innerWidth<881&&!$('create').hidden)$('stage').scrollIntoView({block:'center'})
+ }catch(e){if(!j.cancelled)notify(e.message||'Preview failed. Try Simulation.')}
+ finally{if(j.cancelled)notify('Test cancelled.');run=null;$('job').hidden=true;sync()}
+}
+
 function setup(){
  loadShot(concepts[0]);preview(concepts[0]);
- ready.then(()=>{draw();resume()});
- if(location.protocol!=='file:')api('config',{signal:AbortSignal.timeout(15000)}).then(r=>r.json()).then(c=>{
-  $('classic').hidden=!c.classic;
-  if(c.version===14&&!c.director){$('rewriteLabel').textContent='Director setup';$('rewrite').title='Set GROQ_API_KEY to enable Groq'}
-  if(!c.ready)notify('Studio is in preview mode. Configure the video bridge on your server.');
-  else if(c.version!==14)notify('Update app/studio_video.py for the AI Prompt Director.')
- }).catch(()=>notify('Server unavailable. You can still explore example shots.'))
+ ready.then(()=>{
+  draw();
+  try{if(sessionStorage.getItem(sessionKey))notify('A live job may be pending. Switch to live mode to reconnect.')}catch{}
+ })
 }
 setup();
 </script></body></html>
