@@ -857,6 +857,9 @@ def routes(cfg, transport):
     async def echoid_story():
         return FileResponse(BASE / "story.html", headers={"Cache-Control": "no-cache"})
 
+    from .studio_video import router as studio_video_router
+    api.include_router(studio_video_router)
+
     @api.get("/studio")
     async def echoid_studio():
         return FileResponse(BASE / "studio.html", headers={"Cache-Control": "no-cache"})

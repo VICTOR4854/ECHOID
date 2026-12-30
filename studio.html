@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0d10">
-<meta name="echoid-studio" content="13.0">
+<meta name="echoid-studio" content="13.1">
 <title>ECHOID Studio · Video maker</title>
 <style>
 :root{color-scheme:dark;--bg:#0c0d10;--surface:#16171b;--line:#2d2e34;--muted:#a6a7b0;--ink:#f6f5f7;--orange:#ff944d;--warm:#ffb273;--raised:#202126;font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg)}
@@ -39,6 +39,12 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 @media(max-width:620px){.logo{font-size:15px;gap:6px}.logo b{font-size:14px;letter-spacing:1.4px}.logo svg{width:29px;height:29px}.account{gap:10px}.avatar{display:none}.tokens{gap:5px}.upgrade{padding:8px 10px;font-size:12px;gap:6px}.account .coin{width:16px}main{padding-top:21px}.scenes{grid-template-columns:1fr 1fr}.scene{aspect-ratio:1.65}.controller{gap:9px;padding:20px 11px 3px}.controller svg{width:17px}.controller span{font-size:11px}.tag{font-size:10px;padding:4px 8px}.overlay{top:11px;left:11px;right:11px}.player{border-radius:14px}.heading .row{gap:9px}.form{padding:16px;border-radius:16px}.mode button{font-size:12px;gap:6px}.seg button{font-size:12px}.tiers{grid-template-columns:1fr}.tier ul{margin:8px 0 14px}.tier li{padding:3px 0}dialog{padding:19px}.settings{gap:15px}#subrow{font-size:12px}.text{font-size:12px}.optional{display:none}}
 @media(max-width:420px){.settings{display:grid;grid-template-columns:1fr}.logo span{display:none}.heading .text{font-size:0;gap:0}.heading .text svg{width:22px;height:22px}.label{font-size:13px}.account{gap:8px}#subrow .row{gap:5px}.scene span{bottom:8px}.plan{font-size:10px}#make{font-size:14px}}@media(max-width:340px){.mode svg,.shape,.upgrade svg{display:none}.logo{gap:2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#studioCode{width:100%;background:#101114;border:1px solid #51525c;border-radius:10px;padding:12px;font-size:16px;margin-bottom:8px}
+#toSend{background:#0d0f13;border-radius:10px;padding:14px;max-height:130px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#e3e6ef}#toSendImage{display:block;max-width:100%;max-height:160px;border-radius:10px;margin:0 auto 12px}#apiStatus,#aiTimer{color:var(--warm)}
+#aiSettings .label small{font-size:10px}#aiSettings{gap:16px}#aiSettings>div+div{flex:1.38}
+#aiSettings button{min-width:0}#aiSettings .seg{gap:4px}.form{gap:17px}
+#engineAI svg{color:var(--orange)}#toSendMeta{font-size:12px}#waitingAI progress{margin:23px auto}
+@media(max-width:480px){#approveAI .row,#failedAI .row{flex-direction:column}.settings{display:grid;grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -51,6 +57,7 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 <div class="between heading"><div class="row"><h1 id="heading">Video maker</h1><button id="badge" class="plan">Free</button></div><button id="help" class="text"><i data-i="info"></i>How it works</button></div>
 <section class="layout" id="create">
 <div class="form card">
+<div class="seg" role="group" aria-label="Video engine"><button id="engineAI" aria-pressed="true"><i data-i="spark"></i>AI video</button><button id="engineLocal" aria-pressed="false"><i data-i="film"></i>Local preview</button></div>
 <div class="seg mode" data-key="mode" role="group" aria-label="Input"><button data-v="text"><i data-i="text"></i>Text to video</button><button data-v="image"><i data-i="image"></i>Image to video</button></div>
 <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="file">
 <button id="uploadBox" hidden><i data-i="image"></i><img hidden id="thumb" alt=""><span id="uploadLabel">Choose or drop an image<br><small>JPG, PNG or WebP · Up to 10 MB</small></span></button>
@@ -59,7 +66,11 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 <textarea id="prompt" rows="4" maxlength="800" spellcheck="true" placeholder="Describe a scene or camera movement…"></textarea><div class="between"><button id="enhance" class="accent"><i data-i="wand"></i><span id="enhanceLabel">Enhance prompt</span></button><span class="fine" id="chars"></span></div></div></div>
 <div><label class="label" for="look">Visual style</label><div class="field"><i data-i="clap"></i><span id="styleText">Cinematic</span><i data-i="down"></i><select id="look"><option>Cinematic</option><option>Warm film</option><option>Cool night</option><option>Monochrome</option><option>Vivid</option></select></div></div>
 <div><div class="label">Aspect ratio</div><div class="seg" role="group" aria-label="Aspect ratio" data-key="ratio"><button data-v="16:9"><span class="shape"></span>16:9</button><button data-v="9:16"><span class="shape tall"></span>9:16</button><button data-v="1:1"><span class="shape square"></span>1:1</button></div></div>
-<div class="settings">
+<div class="settings" id="aiSettings">
+<div><div class="label">Duration</div><div class="seg" role="group" aria-label="AI duration"><button id="shortAI">2s</button><button id="longAI">5s</button></div></div>
+<div><div class="label">Quality <small id="aiResolution"></small></div><div class="seg" role="group" aria-label="AI quality"><button id="normalAI">Standard</button><button id="highAI">High<i data-i="lock"></i></button></div></div>
+</div>
+<div class="settings" id="localSettings" hidden>
 <div><div class="label">Duration</div><div class="seg" role="group" aria-label="Duration" data-key="duration"><button data-v="5">5s</button><button data-v="10">10s<i data-i="lock"></i></button></div></div>
 <div><div class="label">Resolution</div><div class="seg" role="group" aria-label="Resolution" data-key="quality"><button data-v="720">720p</button><button data-v="1080">1080p<i data-i="lock"></i></button></div></div>
 </div>
@@ -75,16 +86,23 @@ dialog{width:min(440px,94vw);padding:26px;color:inherit;max-height:90dvh}dialog:
 </section>
 <section id="gallery" hidden><p id="storeNote" class="fine" style="margin-bottom:20px"></p><div id="library"></div></section>
 </main>
+<dialog id="approveAI" aria-labelledby="sendTitle"><div class="between"><h2 id="sendTitle">Generate with LTX-2.5</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
+<p id="toSendMeta"></p><img id="toSendImage" hidden alt="Cropped reference to send"><div id="toSend"></div>
+<p>Send this prompt, style and any reference shown above to the public Lightricks Space on Hugging Face. Files may be cached there. Don’t send private material.</p>
+<div id="access" hidden><label for="studioCode" class="label">Private Studio code</label><input type="password" id="studioCode" placeholder="Not your Hugging Face token" maxlength="128" autocomplete="off" spellcheck="false"><small>Uses the server owner’s GPU quota. Use a free account only.</small></div>
+<p id="apiStatus" role="status"></p><div class="row"><button class="secondary wide" data-close>Cancel</button><button id="launch" class="primary wide" disabled>Generate</button></div></dialog>
+<dialog id="waitingAI" aria-labelledby="waitTitle"><div class="between"><h2 id="waitTitle">Creating your video</h2><span id="aiTimer"></span></div><progress aria-label="Waiting for the model"></progress><h3 role="status" id="phase"></h3><p>Keep this tab open. Stopping here may not cancel a job already sent to the GPU.</p><button class="secondary wide" id="stopAI">Stop waiting</button></dialog>
+<dialog id="failedAI" aria-labelledby="errorTitle"><h2 id="errorTitle">Video not saved</h2><p id="failure"></p><p>No Studio tokens deducted.</p><div class="row"><button data-close class="secondary wide">Close</button><button id="retryAI" class="primary wide">Review again</button></div></dialog>
 <dialog id="plans" aria-labelledby="plansTitle"><div class="between"><h2 id="plansTitle">Choose your plan</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div>
-<p>Try either plan locally. This preview won’t start a subscription or charge you.</p><div class="tiers">
-<div class="tier"><h3>Free</h3><div class="price"><strong>RM0</strong></div><ul><li>10 introductory tokens</li><li>720p · 5 seconds</li><li>Basic prompt enhancement</li><li>ECHOID watermark</li><li>7-day local history</li></ul><button class="wide secondary" id="free">Use Free</button></div>
-<div class="tier plus"><h3>Premium</h3><div class="price"><strong>RM49.90</strong> <small>/ month*</small></div><ul><li>200 monthly tokens*</li><li>Up to 1080p · 5 or 10 seconds</li><li>Advanced prompt enhancement</li><li>No watermark</li><li>30-day local history</li></ul><button class="wide primary" id="premium">Try Premium</button></div></div>
-<small class="legend">*Proposed pricing and allowance. Demo balances are separate and can be reset. A 5s 720p clip costs 10 tokens. Each upgrade in length or resolution doubles that cost.</small></dialog>
-<dialog id="info" aria-labelledby="helpTitle"><div class="between"><h2 id="helpTitle">How it works</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div><p>Choose a clip or add an image. Prompt keywords select from four ECHOID clips and control camera motion, like “zoom in” or “pan left”. This offline preview doesn’t generate new AI footage.</p><p>Press Play to test for free. Generate preview renders a silent video in this browser. Longer previews slow the clip down. Resolution sets the output size, not the original detail.</p><p>Only completed exports use demo video tokens. Chat tokens are separate. Creations stay in this browser until they expire or you delete them.</p><button id="compare" class="primary wide">Compare plans</button></dialog>
+<p>Plans and tokens are simulated. Neither plan increases the Hugging Face GPU quota.</p><div class="tiers">
+<div class="tier"><h3>Free</h3><div class="price"><strong>RM0</strong></div><ul><li>10 introductory tokens</li><li>AI · up to 896 × 512</li><li>Basic prompt enhancement</li><li>Local preview · 720p, watermark</li><li>7-day local history</li></ul><button class="wide secondary" id="free">Use Free</button></div>
+<div class="tier plus"><h3>Premium</h3><div class="price"><strong>RM49.90</strong> <small>/ month*</small></div><ul><li>200 monthly tokens*</li><li>AI · up to 1280 × 704</li><li>Advanced prompt enhancement</li><li>Local preview · up to 1080p</li><li>30-day local history</li></ul><button class="wide primary" id="premium">Try Premium</button></div></div>
+<small class="legend">*Proposed pricing and allowance. Demo balances are separate and can be reset. AI: 2s costs 5 tokens, 5s costs 10. High doubles the cost. Local previews: 10 tokens for 720p / 5s, doubled for each upgrade.</small></dialog>
+<dialog id="info" aria-labelledby="helpTitle"><div class="between"><h2 id="helpTitle">How it works</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div><p>AI video sends your prompt and optional image to LTX-2.5 after you confirm. The player shows an example, not the generated result. Try 2s Standard first. The model uses the nearest supported aspect ratio.</p><p>Local preview uses four sample clips or moves the camera over your image. It runs without an AI connection. Generated results are in My creations.</p><p>Only completed exports use demo tokens. Remote GPU quota is separate. Download videos before your browser history expires.</p><button id="compare" class="primary wide">Compare plans</button></dialog>
 <dialog id="wallet" aria-labelledby="walletTitle"><div class="between"><h2 id="walletTitle">Demo video tokens</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div><p id="accountInfo"></p><button id="refill" class="secondary wide">Reset demo balances</button><button id="change" class="primary wide" style="margin-top:12px">Change plan</button></dialog>
 <dialog id="rendering" aria-labelledby="renderTitle"><h2 id="renderTitle">Rendering preview</h2><progress id="progress" max="1" value="0"></progress><p id="status" role="status"></p><button id="cancel" class="secondary wide">Cancel</button></dialog>
 <dialog id="done" aria-labelledby="doneTitle"><div class="between"><h2 id="doneTitle">Your preview is ready</h2><button data-close aria-label="Close"><i data-i="x"></i></button></div><video id="sample" playsinline controls></video><p id="saved"></p><div class="row"><button class="secondary wide" id="seeAll">My creations</button><a class="primary wide" id="download"><i data-i="download"></i>Download</a></div></dialog>
-<dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle">Delete preview?</h2><p>This removes this preview from your browser. It won’t refund demo tokens.</p><div class="row"><button data-close class="secondary wide">Cancel</button><button id="remove" class="primary wide">Delete</button></div></dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle"><h2 id="confirmTitle">Delete video?</h2><p>This removes this video from your browser. It won’t refund demo tokens.</p><div class="row"><button data-close class="secondary wide">Cancel</button><button id="remove" class="primary wide">Delete</button></div></dialog>
 <div hidden id="toast" role="status"></div>
 <script>
 'use strict';
@@ -131,7 +149,7 @@ let plan='free',balances={free:10,premium:200};
 try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.plan==='premium')plan='premium';
 for(const k of ['free','premium'])if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=balances[k])balances[k]=saved[k]}catch{}
 function persist(){try{localStorage.setItem(storageKey,JSON.stringify({plan,...balances}))}catch{}}
-const pro=()=>plan==='premium',cost=()=>10*(cfg.quality==='1080'?2:1)*(cfg.duration==='10'?2:1);
+const pro=()=>plan==='premium',cost=()=>isAI()?(aiLength===2?5:10)*(aiDetail==='high'?2:1):10*(cfg.quality==='1080'?2:1)*(cfg.duration==='10'?2:1);
 let toastHandle;
 function notify(t){clearTimeout(toastHandle);$('toast').textContent=t;$('toast').hidden=false;toastHandle=setTimeout(()=>$('toast').hidden=true,4200)}
 function show(name){pause();all('dialog[open]').forEach(d=>d.close());$(name).showModal()}
@@ -146,7 +164,7 @@ function plans(req=null){
 for(const id of ['upgrade','change','compare','badge'])$(id).onclick=()=>plans();
 for(const name of ['free','premium'])$(name).onclick=()=>{
  plan=name;
- if(!pro()){cfg.duration='5';cfg.quality='720'}else if(pending)cfg[pending.key]=pending.value;
+ if(!pro()){cfg.duration='5';cfg.quality='720';aiDetail='standard'}else if(pending?.key==='aiDetail')aiDetail='high';else if(pending)cfg[pending.key]=pending.value;
  pending=null;persist();$('plans').close();refresh();notify(pro()?'Premium preview active · No payment taken':'Free preview active')
 };
 function wallet(){
@@ -159,7 +177,7 @@ function updateBalance(){
  $('count').textContent=balances[plan]+' tokens';$('price').textContent=cost();
  $('badge').textContent=pro()?'Premium':'Free';$('badge').classList.toggle('premium',pro());
  $('planBtn').textContent=pro()?'Premium':'Upgrade';
- $('makeLabel').textContent=cost()>balances[plan]?'Get demo tokens':'Generate preview'
+ $('makeLabel').textContent=cost()>balances[plan]?'Get demo tokens':isAI()?'Generate video':'Generate preview'
 }
 if(location.protocol==='file:'||!/^\/studio\/?$/.test(location.pathname)){
  $('home').href='#';$('home').setAttribute('aria-label','Create video');$('home').onclick=e=>{e.preventDefault();tab(false)}
@@ -283,7 +301,7 @@ function refresh(){
   const t=document.createElement('span');t.textContent=s;$('details').append(t)
  });
  const [w,h]=size();if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
- if(!picture())loadClip();
+ syncAI();if(!picture())loadClip();
  paint()
 }
 all('[data-key] button').forEach(b=>b.onclick=()=>{
@@ -304,7 +322,7 @@ for(let i=0;i<titles.length;i++){
  b.onclick=()=>selectScene(i);$('scenes').append(b)
 }
 $('pet').onclick=$('remix').onclick=()=>selectScene((scene+1+Math.floor(Math.random()*3))%4);
-$('reset').onclick=()=>{cfg={...defaults};$('look').selectedIndex=0;photo=null;$('thumb').removeAttribute('src');$('thumb').hidden=true;$('uploadLabel').textContent='Choose or drop an image';selectScene(0)};
+$('reset').onclick=()=>{aiLength=2;aiDetail='standard';cfg={...defaults};$('look').selectedIndex=0;photo=null;$('thumb').removeAttribute('src');$('thumb').hidden=true;$('uploadLabel').textContent='Choose or drop an image';selectScene(0)};
 function matchClip(txt){
  const terms=[/rainlight|tiny black hole|glowing cyan|rainy window|雨窗|hujan/i,/planet|solar|galaxy|space|saturn|stars|宇宙|星球|angkasa/i,/student meets|first contact|closer|friend|lean|相遇|学生|pelajar/i,/laptop|computer|cursor|code|coding|screen|电脑|光标|komputer/i];
  let pick=scene,score=0;
@@ -336,7 +354,7 @@ async function chooseImage(f){
  if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>10485760){notify('Use a JPG, PNG or WebP smaller than 10 MB.');return}
  const id=++imageNumber,im=new Image(),tmp=URL.createObjectURL(f);
  try{
-  im.src=tmp;await im.decode();if(id!==imageNumber||renderJob)return;
+  im.src=tmp;await im.decode();if(id!==imageNumber||renderJob||activeJob||studioSetup)return;
   if(im.naturalWidth*im.naturalHeight>40000000){notify('Please choose an image under 40 megapixels.');return}
   photo=im;const t=document.createElement('canvas');t.width=96;t.height=96;t.getContext('2d').drawImage(im,0,0,96,96);
   $('thumb').src=t.toDataURL();$('thumb').hidden=false;$('uploadLabel').textContent='Replace image';
@@ -384,9 +402,9 @@ async function drawGallery(){
  const n=++drawNumber;
  await ready;await purge();if(n!==drawNumber||$('gallery').hidden)return;
  const wrap=$('library');
- $('storeNote').textContent=db?'Saved in this browser only. Free previews expire after 7 days and Premium previews after 30 days.':'Storage unavailable. Download previews before leaving this tab.';
+ $('storeNote').textContent=db?'Saved in this browser only. Free videos expire after 7 days and Premium videos after 30 days.':'Storage unavailable. Download previews before leaving this tab.';
  if(!items.length){
-  wrap.innerHTML='<div class="empty card">'+icon('film')+'<h2>No creations yet</h2><p>Render a preview to save it here.</p><button class="primary">Create video</button></div>';
+  wrap.innerHTML='<div class="empty card">'+icon('film')+'<h2>No creations yet</h2><p>Generate a video to save it here.</p><button class="primary">Create video</button></div>';
   wrap.querySelector('button').onclick=()=>tab(false);return
  }
  for(const item of [...items].sort((a,b)=>b.id-a.id)){
@@ -395,10 +413,11 @@ async function drawGallery(){
   el.innerHTML='<video controls playsinline preload="metadata"></video><p></p><small></small><div class="between"><a class="text">'+icon('download')+'Download</a><div class="row"><button class="text reuse">Reuse prompt</button><button class="text del" aria-label="Delete clip">'+icon('trash')+'</button></div></div>';
   const q=s=>el.querySelector(s);
   q('video').src=url;q('p').textContent=item.prompt;q('p').title=item.prompt;
-  q('small').textContent=item.quality+'p · '+item.duration+'s · '+item.ratio+' · '+(item.ephemeral?'This tab only':'Expires '+new Date(item.expires).toLocaleDateString());
+  q('small').textContent=(item.engine==='ai'?'AI · '+item.shape+' · '+item.seconds+'s · ':'Local · '+item.quality+'p · '+item.duration+'s · ')+(item.ephemeral?'This tab only':'Expires '+new Date(item.expires).toLocaleDateString());
   bindDownload(q('a'),item,url);
   q('.del').onclick=()=>{q('video').pause();pendingDelete=item;show('confirm')};
   q('.reuse').onclick=()=>{
+   engine=item.engine==='ai'?'ai':'local';aiLength=item.aiLength||2;aiDetail=pro()&&item.aiDetail==='high'?'high':'standard';
    cfg={mode:'text',quality:pro()?item.quality:'720',ratio:item.ratio,duration:pro()?item.duration:'5'};
    scene=item.scene;$('look').value=item.style;$('prompt').value=item.prompt;oldPrompt=null;promptUI();tab(false);
    if(item.mode==='image'){cfg.mode='image';photo=null;$('thumb').hidden=true;$('uploadLabel').textContent='Choose an image';refresh();notify('Choose an image to reuse this prompt.')}
@@ -437,7 +456,7 @@ async function complete(job){
  renderJob=null;$('rendering').close();refresh();
  downloadLink=URL.createObjectURL(blob);$('sample').src=downloadLink;bindDownload($('download'),item,downloadLink);
  $('saved').textContent=(item.ephemeral?'Temporary only — download before leaving.':'Saved in My creations. ')+ ' '+item.quality+'p · '+item.duration+'s · '+cost()+' demo tokens used.';
- show('done')
+ $('doneTitle').textContent='Your preview is ready';show('done')
 }
 $('cancel').onclick=()=>stopJob(true);
 $('rendering').oncancel=e=>{e.preventDefault();if(!$('cancel').disabled)stopJob(true)};
@@ -448,6 +467,7 @@ document.addEventListener('visibilitychange',()=>{
  }
 });
 $('make').onclick=async()=>{
+ if(isAI()){await review();return}
  if(renderJob)return;
  if(balances[plan]<cost()){wallet();return}
  if(cfg.mode==='image'&&!photo){$('file').click();return}
@@ -483,6 +503,170 @@ $('make').onclick=async()=>{
   if(renderJob)stopJob(true);notify('Unable to record this format. Try Edge or Chrome. No tokens used.')
  }
 };
+// Studio 13.1 – AI and local previews have separate settings and outputs.
+let engine='ai',aiLength=2,aiDetail='standard',activeJob=null,studioSetup=null;
+const isAI=()=>engine==='ai';
+function dimensions(ratio,quality){
+ let [w,h]=quality==='high'?[1280,704]:[896,512];
+ if(ratio==='9:16')return [h,w];
+ if(ratio==='1:1')return quality==='high'?[896,896]:[640,640];
+ return [w,h]
+}
+function selectEngine(name){
+ if(activeJob)return;
+ engine=name;refresh()
+}
+$('engineAI').onclick=()=>selectEngine('ai');
+$('engineLocal').onclick=()=>selectEngine('local');
+$('shortAI').onclick=()=>{aiLength=2;refresh()};
+$('longAI').onclick=()=>{aiLength=5;refresh()};
+$('normalAI').onclick=()=>{aiDetail='standard';refresh()};
+$('highAI').onclick=()=>{if(pro()){aiDetail='high';refresh()}else plans({key:'aiDetail',value:'high'})};
+function syncAI(){
+ if(!pro())aiDetail='standard';
+ $('engineAI').setAttribute('aria-pressed',isAI());
+ $('engineLocal').setAttribute('aria-pressed',!isAI());
+ $('aiSettings').hidden=!isAI();$('localSettings').hidden=isAI();
+ $('shortAI').setAttribute('aria-pressed',aiLength===2);$('longAI').setAttribute('aria-pressed',aiLength===5);
+ $('normalAI').setAttribute('aria-pressed',aiDetail==='standard');$('highAI').setAttribute('aria-pressed',aiDetail==='high');
+ $('previewTag').textContent=picture()?'Reference image':isAI()?'Sample footage':'Sample preview';
+ $('aiResolution').textContent=dimensions(cfg.ratio,aiDetail).join(' × ')+' px';
+ if(isAI()){
+  $('demoHint').textContent='LTX-2.5 · '+dimensions(cfg.ratio,aiDetail).join(' × ')+' px · '+aiLength+'s · GPU quota applies';
+  $('details').textContent=picture()?'Your image · Local preview':titles[scene]+' · Sample only';
+ }
+ $('makeLabel').textContent=cost()>balances[plan]?'Get demo tokens':isAI()?'Generate video':'Generate preview'
+}
+function errorText(e){
+ return e instanceof JobError?e.message:'Connection interrupted. Check the server before submitting again.'
+}
+class JobError extends Error{}
+async function api(path,options={}){
+ const result=await fetch('/studio-api/'+path,{cache:'no-store',redirect:'error',credentials:'omit',...options});
+ if(!result.ok){
+  const body=await result.json().catch(()=>null);
+  throw new JobError(typeof body?.detail==='string'?body.detail:'Studio API returned HTTP '+result.status+'. Check the server deployment.')
+ }
+ return result
+}
+function photoData(w,h){
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d'),s=Math.max(w/photo.naturalWidth,h/photo.naturalHeight);
+ const width=s*photo.naturalWidth,height=s*photo.naturalHeight;
+ x.fillStyle='#101018';x.fillRect(0,0,w,h);
+ x.drawImage(photo,(w-width)/2,(h-height)/2,width,height);
+ return c.toDataURL('image/jpeg',.93)
+}
+async function review(){
+ if(activeJob||renderJob)return;
+ if(balances[plan]<cost()){wallet();return}
+ if(cfg.mode==='image'&&!photo){$('file').click();return}
+ const prompt=$('prompt').value.trim();
+ if(!prompt){$('prompt').focus();notify('Enter a prompt first.');return}
+ const [w,h]=dimensions(cfg.ratio,aiDetail);
+ const info={mode:cfg.mode,prompt,quality:aiDetail,seconds:aiLength,ratio:cfg.ratio,style:$('look').value};
+ if(cfg.mode==='image')info.image=photoData(w,h);
+ studioSetup=info;
+ $('toSend').textContent=prompt;
+ $('toSendMeta').textContent=info.style+' · '+w+' × '+h+' · '+aiLength+'s · '+cost()+' demo tokens';
+ $('toSendImage').hidden=!info.image;
+ if(info.image)$('toSendImage').src=info.image;
+ else $('toSendImage').removeAttribute('src');
+ $('launch').disabled=true;$('studioCode').value='';$('access').hidden=true;
+ $('apiStatus').textContent='Checking server…';show('approveAI');
+ try{
+  if(!/^https?:$/.test(location.protocol))throw new JobError('Open /studio on your ECHOID server to generate. Local preview still works offline.');
+  if(!window.isSecureContext&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname))throw new JobError('Use HTTPS or localhost to generate.');
+  const response=await api('config',{signal:AbortSignal.timeout(15000)});
+  const conf=await response.json();
+  if(!conf.ready)throw new JobError('Server setup needed. Set ECHOID_HF_TOKEN and ECHOID_STUDIO_CODE in Render, then redeploy. For Windows, run the 13.1 launcher.');
+  if(studioSetup!==info||!$('approveAI').open)return;
+  $('access').hidden=false;$('launch').disabled=false;
+  $('apiStatus').textContent='';$('studioCode').focus()
+ }catch(e){if(studioSetup===info)$('apiStatus').textContent=errorText(e)}
+}
+$('approveAI').onclose=()=>{$('studioCode').value='';$('toSendImage').removeAttribute('src');studioSetup=null};
+$('studioCode').onkeydown=e=>{if(e.key==='Enter'&&!$('launch').disabled)startAI()};
+$('launch').onclick=startAI;
+function stopAI(){
+ if(!activeJob||activeJob.saving)return;
+ activeJob.controller.abort()
+}
+$('stopAI').onclick=stopAI;
+$('waitingAI').oncancel=e=>{e.preventDefault();stopAI()};
+async function validateMovie(blob){
+ if(blob.size<1024||blob.size>67108864||blob.type!=='video/mp4')throw new JobError('Invalid video file. No demo tokens used.');
+ const bytes=new Uint8Array(await blob.slice(4,8).arrayBuffer());
+ if(String.fromCharCode(...bytes)!=='ftyp')throw new JobError('The model did not return an MP4.');
+ const media=document.createElement('video'),url=URL.createObjectURL(blob);
+ media.playsInline=true;media.muted=true;media.preload='metadata';
+ try{
+  await new Promise((resolve,reject)=>{
+   const failed=()=>{clearTimeout(timer);reject(new JobError('The generated MP4 could not be opened in this browser.'))};
+   const timer=setTimeout(failed,15000);
+   media.onloadedmetadata=()=>{if(media.videoWidth&&media.videoHeight&&media.duration>0){clearTimeout(timer);resolve()}else failed()};
+   media.onerror=failed;media.src=url;media.load()
+  });
+  return {w:media.videoWidth,h:media.videoHeight,seconds:Math.round(media.duration*10)/10}
+ }finally{media.onloadedmetadata=media.onerror=null;media.removeAttribute('src');media.load();URL.revokeObjectURL(url)}
+}
+function cleanupJob(ticket){
+ if(!ticket)return;
+ api('jobs/'+ticket.id,{method:'DELETE',headers:{'X-Video-Key':ticket.key}}).catch(()=>{})
+}
+async function startAI(){
+ if(activeJob||!studioSetup||$('launch').disabled)return;
+ const code=$('studioCode').value.trim();
+ if(!/^[!-~]{12,128}$/.test(code)||code.startsWith('hf_')){
+  $('apiStatus').textContent='Enter the private Studio code, not an HF token.';return
+ }
+ const spec=studioSetup,amount=cost();
+ const job={controller:new AbortController(),start:Date.now(),saving:false};
+ activeJob=job;
+ const signal=job.controller.signal;
+ $('launch').disabled=true;$('stopAI').disabled=false;
+ $('phase').textContent='Submitting your scene';$('aiTimer').textContent='0:00';show('waitingAI');
+ const ticker=setInterval(()=>{
+  const s=Math.floor((Date.now()-job.start)/1000);
+  $('aiTimer').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+ },1000);
+ const deadline=setTimeout(()=>{if(!job.saving){job.timeout=true;job.controller.abort()}},950000);
+ let ticket=null;
+ try{
+  const response=await api('jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Echoid-Studio':code},body:JSON.stringify(spec),signal});
+  ticket=await response.json();
+  if(!/^[a-f0-9]{32}$/.test(ticket.id)||!ticket.key){ticket=null;throw new JobError('Missing job ticket.')}
+  const opts={headers:{'X-Video-Key':ticket.key},signal};
+  for(;;){
+   if(signal.aborted)throw new Error();
+   const state=await (await api('jobs/'+ticket.id,opts)).json();
+   if(state.state==='failed'||state.state==='cancelled')throw new JobError(state.stage);
+   if(state.state==='done')break;
+   if(state.state!=='running')throw new JobError('Unknown job state.');
+   $('phase').textContent=state.stage;
+   await new Promise(resolve=>setTimeout(resolve,2300))
+  }
+  $('phase').textContent='Checking your MP4';
+  const blob=await (await api('jobs/'+ticket.id+'/video',opts)).blob();
+  const meta=await validateMovie(blob);
+  if(signal.aborted)throw new Error();
+  job.saving=true;$('stopAI').disabled=true;$('phase').textContent='Saving in this browser';
+  const id=Date.now(),shape=meta.w+' × '+meta.h;
+  const item={...cfg,scene,style:spec.style,mode:spec.mode,ratio:spec.ratio,plan,id,blob,engine:'ai',shape,aiLength:spec.seconds,aiDetail:spec.quality,prompt:spec.prompt,seconds:meta.seconds,expires:id+(pro()?30:7)*day};
+  await ready;
+  try{if(!db)throw Error();await operation('readwrite','put',item)}catch{item.ephemeral=true}
+  items.push(item);balances[plan]=Math.max(0,balances[plan]-amount);persist();refresh();
+  downloadLink=URL.createObjectURL(blob);$('sample').src=downloadLink;bindDownload($('download'),item,downloadLink);
+  $('doneTitle').textContent='Your AI video is ready';
+  $('saved').textContent=shape+' · '+meta.seconds+'s · '+amount+' demo tokens used. '+(item.ephemeral?'Download before closing this tab.':'Saved in My creations.');
+  show('done')
+ }catch(e){
+  $('failure').textContent=job.timeout?'Timed out. The remote job may still finish.':signal.aborted?'Stopped waiting. A job already submitted may still use GPU quota.':errorText(e);
+  show('failedAI')
+ }finally{clearInterval(ticker);clearTimeout(deadline);activeJob=null;cleanupJob(ticket)}
+}
+$('retryAI').onclick=()=>{$('failedAI').close();review()};
+
 selectScene(0);
 
 </script>
